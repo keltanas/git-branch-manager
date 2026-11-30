@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3 — 2026-11-30
+
+- The installer example now uses a `vX.Y.Z` placeholder instead of a release
+  number that goes stale.
+
 ## 0.1.2 — 2026-11-30
 
 - The GitHub installer now uses `--no-deprecation` instead of

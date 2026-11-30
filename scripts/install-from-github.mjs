@@ -19,7 +19,7 @@ Downloads the .vsix from the latest GitHub release (or the given tag), checks it
 against SHA256SUMS.txt and installs it with \`code --install-extension --force\`.
 
 Options:
-  -t, --tag <tag>   Install a specific release, e.g. --tag v0.1.0
+  -t, --tag <tag>   Install a specific release tag (vX.Y.Z)
   -h, --help        Show this help
 
 Environment:

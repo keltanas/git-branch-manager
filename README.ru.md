@@ -29,8 +29,8 @@ VS Code.
 
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/keltanas/git-branch-manager/master/scripts/install-from-github.mjs
-node install-from-github.mjs
-node install-from-github.mjs --tag v0.1.0
+node install-from-github.mjs                # последний релиз
+node install-from-github.mjs --tag vX.Y.Z   # конкретная версия
 ```
 
 Нужны Node.js 18+ и `code` в `PATH`. Повторный запуск обновляет расширение. В

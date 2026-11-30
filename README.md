@@ -28,8 +28,8 @@ the latest release, verifies its checksum and calls the VS Code CLI:
 
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/keltanas/git-branch-manager/master/scripts/install-from-github.mjs
-node install-from-github.mjs
-node install-from-github.mjs --tag v0.1.0
+node install-from-github.mjs                # latest release
+node install-from-github.mjs --tag vX.Y.Z   # a specific release
 ```
 
 It needs Node.js 18+ and `code` on `PATH`. Running the same command again updates
