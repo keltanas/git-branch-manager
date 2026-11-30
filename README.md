@@ -32,10 +32,24 @@ node install-from-github.mjs                # latest release
 node install-from-github.mjs --tag vX.Y.Z   # a specific release
 ```
 
-It needs Node.js 18+ and `code` on `PATH`. Running the same command again updates
-the extension. On Windows, download the script from the repository and run it
-with `node`; if `code` is not on `PATH`, install the `.vsix` through the
-Extensions view instead.
+If you do not want to keep the file, it is also a one-liner:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/keltanas/git-branch-manager/master/scripts/install-from-github.mjs | node --input-type=module
+```
+
+That runs the script from `master` without saving it. Download it first if you
+want to read it, or put a tag in the URL instead of `master`.
+
+It needs Node.js 18+. The VS Code CLI should be on `PATH`; if it is not, the
+script also checks the standard macOS and Linux install locations. Running the
+same command again updates the extension. On Windows, download the script from
+the repository and run it with `node`; if `code` is not on `PATH`, install the
+`.vsix` through the Extensions view instead.
+
+On macOS, if you never ran **Shell Command: Install 'code' command in PATH**,
+the script finds `/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code`
+(and the Insiders path) itself.
 
 There is no Marketplace or Open VSX listing yet.
 

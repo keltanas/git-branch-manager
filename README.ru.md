@@ -33,9 +33,24 @@ node install-from-github.mjs                # последний релиз
 node install-from-github.mjs --tag vX.Y.Z   # конкретная версия
 ```
 
-Нужны Node.js 18+ и `code` в `PATH`. Повторный запуск обновляет расширение. В
-Windows скачайте скрипт из репозитория и запустите его через `node`; если `code`
-не в `PATH`, установите `.vsix` через окно Extensions.
+Если не хочется хранить файл, есть однострочник:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/keltanas/git-branch-manager/master/scripts/install-from-github.mjs | node --input-type=module
+```
+
+Он запускает скрипт прямо с `master`, ничего не сохраняя. Если хочется сначала
+прочитать — скачайте файл; вместо `master` в URL можно поставить тег.
+
+Нужен Node.js 18+. Команда `code` должна быть в `PATH`; если её там нет, скрипт
+сам проверит стандартные места установки на macOS и Linux. Повторный запуск
+обновляет расширение. В Windows скачайте скрипт из репозитория и запустите через
+`node`; если `code` не в `PATH`, установите `.vsix` через окно Extensions.
+
+На macOS, если **Shell Command: Install 'code' command in PATH** никогда не
+выполнялась, скрипт сам найдёт
+`/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code` (и путь
+для Insiders).
 
 В Marketplace и Open VSX расширения пока нет.
 

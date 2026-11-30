@@ -4,8 +4,9 @@
 
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const DEFAULT_REPO = 'keltanas/git-branch-manager';
@@ -84,6 +85,21 @@ function codeCommand() {
   return process.platform === 'win32' ? 'code.cmd' : 'code';
 }
 
+function codeCandidates() {
+  const candidates = [codeCommand()];
+  if (process.platform === 'darwin') {
+    for (const app of ['Visual Studio Code.app', 'Visual Studio Code - Insiders.app']) {
+      candidates.push(`/Applications/${app}/Contents/Resources/app/bin/code`);
+      candidates.push(
+        join(homedir(), 'Applications', app, 'Contents', 'Resources', 'app', 'bin', 'code'),
+      );
+    }
+  } else if (process.platform === 'linux') {
+    candidates.push('/usr/share/code/bin/code', '/snap/bin/code', '/usr/bin/code');
+  }
+  return [...new Set(candidates)];
+}
+
 function childEnv() {
   const options = [process.env.NODE_OPTIONS, '--no-deprecation']
     .filter(Boolean)
@@ -92,16 +108,20 @@ function childEnv() {
 }
 
 function findCode() {
-  const command = codeCommand();
-  const result = spawnSync(command, ['--version'], {
-    encoding: 'utf8',
-    env: childEnv(),
-    shell: process.platform === 'win32',
-  });
-  if (result.error?.code === 'ENOENT' || result.status !== 0) {
-    return null;
+  for (const command of codeCandidates()) {
+    if (command.includes('/') && !existsSync(command)) {
+      continue;
+    }
+    const result = spawnSync(command, ['--version'], {
+      encoding: 'utf8',
+      env: childEnv(),
+      shell: process.platform === 'win32',
+    });
+    if (!result.error && result.status === 0) {
+      return command;
+    }
   }
-  return command;
+  return null;
 }
 
 function warnAboutOldLocalBuild(command) {
@@ -173,7 +193,7 @@ async function main() {
   const code = findCode();
   if (!code) {
     throw new Error(
-      'The `code` command was not found. Install the VS Code CLI or install the .vsix from the Extensions view.',
+      'The `code` command was not found. In VS Code run "Shell Command: Install code command in PATH", or install the .vsix from the Extensions view.',
     );
   }
   warnAboutOldLocalBuild(code);
