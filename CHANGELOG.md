@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.1 — 2026-11-30
+
+- Documentation now covers installation and updates through GitHub Releases
+  only; local `.vsix` build/install instructions were removed.
+- Added `scripts/install-from-github.mjs`: downloads the latest release,
+  verifies `SHA256SUMS.txt`, and installs or updates the extension through the
+  VS Code CLI.
+- Added a synchronized Russian README.
+- Added `AGENTS.md` with documentation and translation requirements.
+
 ## 0.1.0 — 2026-11-30
 
 Initial release.

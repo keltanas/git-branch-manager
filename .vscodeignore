@@ -4,6 +4,7 @@ scripts/**
 src/**
 test/**
 webview/**
+AGENTS.md
 docs/**
 .vscode/**
 GLOSSARY.md

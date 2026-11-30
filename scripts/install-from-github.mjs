@@ -1,0 +1,214 @@
+#!/usr/bin/env node
+// Installs or updates Git Branch Manager from its GitHub Releases page.
+// No dependencies; Node.js 18+ and the `code` CLI are required.
+
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const DEFAULT_REPO = 'keltanas/git-branch-manager';
+const REPO = process.env.GBM_REPO || DEFAULT_REPO;
+const USER_AGENT = 'git-branch-manager-installer';
+
+function usage() {
+  console.log(`Usage: node install-from-github.mjs [--tag vX.Y.Z]
+
+Downloads the .vsix from the latest GitHub release (or the given tag), checks it
+against SHA256SUMS.txt and installs it with \`code --install-extension --force\`.
+
+Options:
+  -t, --tag <tag>   Install a specific release, e.g. --tag v0.1.0
+  -h, --help        Show this help
+
+Environment:
+  GBM_REPO          owner/repo to use instead of ${DEFAULT_REPO}
+  NODE_OPTIONS      passed through; DEP0169 is added for the VS Code CLI`);
+}
+
+function parseArgs(argv) {
+  const result = { tag: null, help: false };
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
+    if (arg === '-h' || arg === '--help') {
+      result.help = true;
+    } else if (arg === '-t' || arg === '--tag') {
+      result.tag = argv[index + 1] ?? null;
+      index += 1;
+    } else if (arg.startsWith('--tag=')) {
+      result.tag = arg.slice('--tag='.length);
+    } else if (!arg.startsWith('-') && result.tag === null) {
+      result.tag = arg;
+    } else {
+      throw new Error(`Unknown argument: ${arg}`);
+    }
+  }
+  return result;
+}
+
+async function getJson(url) {
+  const response = await fetch(url, {
+    headers: {
+      Accept: 'application/vnd.github+json',
+      'User-Agent': USER_AGENT,
+    },
+  });
+  if (!response.ok) {
+    const rateLimit = response.headers.get('x-ratelimit-remaining');
+    const details =
+      response.status === 404
+        ? 'release or repository not found'
+        : response.status === 403 && rateLimit === '0'
+          ? 'GitHub API rate limit reached; try again later'
+          : `${response.status} ${response.statusText}`;
+    throw new Error(`GitHub request failed (${url}): ${details}`);
+  }
+  return response.json();
+}
+
+async function download(url) {
+  const response = await fetch(url, {
+    headers: { 'User-Agent': USER_AGENT },
+    redirect: 'follow',
+  });
+  if (!response.ok) {
+    throw new Error(`Download failed (${url}): ${response.status} ${response.statusText}`);
+  }
+  return Buffer.from(await response.arrayBuffer());
+}
+
+function codeCommand() {
+  return process.platform === 'win32' ? 'code.cmd' : 'code';
+}
+
+function childEnv() {
+  const options = [process.env.NODE_OPTIONS, '--disable-warning=DEP0169']
+    .filter(Boolean)
+    .join(' ');
+  return { ...process.env, NODE_OPTIONS: options };
+}
+
+function findCode() {
+  const command = codeCommand();
+  const result = spawnSync(command, ['--version'], {
+    encoding: 'utf8',
+    env: childEnv(),
+    shell: process.platform === 'win32',
+  });
+  if (result.error?.code === 'ENOENT' || result.status !== 0) {
+    return null;
+  }
+  return command;
+}
+
+function warnAboutOldLocalBuild(command) {
+  const result = spawnSync(command, ['--list-extensions'], {
+    encoding: 'utf8',
+    env: childEnv(),
+    shell: process.platform === 'win32',
+  });
+  if (result.status !== 0) {
+    return;
+  }
+  const installed = (result.stdout ?? '').split(/\r?\n/);
+  if (installed.includes('local.git-branch-manager')) {
+    console.warn(
+      'Warning: the old test build local.git-branch-manager is installed. ' +
+        'Remove it to avoid duplicate commands: code --uninstall-extension local.git-branch-manager',
+    );
+  }
+}
+
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+  if (args.help) {
+    usage();
+    return 0;
+  }
+
+  const tag = args.tag
+    ? args.tag.startsWith('v')
+      ? args.tag
+      : `v${args.tag}`
+    : null;
+  const releaseUrl = tag
+    ? `https://api.github.com/repos/${REPO}/releases/tags/${encodeURIComponent(tag)}`
+    : `https://api.github.com/repos/${REPO}/releases/latest`;
+
+  console.log(`Looking up ${tag ?? 'the latest release'} in ${REPO}…`);
+  const release = await getJson(releaseUrl);
+  const vsix = (release.assets ?? []).find((asset) => asset.name.endsWith('.vsix'));
+  if (!vsix) {
+    throw new Error(`Release ${release.tag_name} has no .vsix asset`);
+  }
+  const sums = (release.assets ?? []).find((asset) => asset.name === 'SHA256SUMS.txt');
+
+  console.log(`Downloading ${vsix.name} (${release.tag_name})…`);
+  const buffer = await download(vsix.browser_download_url);
+
+  if (sums) {
+    const text = (await download(sums.browser_download_url)).toString('utf8');
+    const line = text
+      .split('\n')
+      .map((entry) => entry.trim())
+      .find((entry) => entry.endsWith(vsix.name));
+    const expected = line?.split(/\s+/)[0];
+    const actual = createHash('sha256').update(buffer).digest('hex');
+    if (!expected) {
+      console.warn('SHA256SUMS.txt has no entry for this file; skipping verification.');
+    } else if (expected !== actual) {
+      throw new Error(
+        `Checksum mismatch for ${vsix.name}: expected ${expected}, got ${actual}`,
+      );
+    } else {
+      console.log('Checksum verified.');
+    }
+  } else {
+    console.warn('Release has no SHA256SUMS.txt; skipping verification.');
+  }
+
+  const code = findCode();
+  if (!code) {
+    throw new Error(
+      'The `code` command was not found. Install the VS Code CLI or install the .vsix from the Extensions view.',
+    );
+  }
+  warnAboutOldLocalBuild(code);
+
+  const directory = await mkdtemp(join(tmpdir(), 'git-branch-manager-'));
+  const file = join(directory, vsix.name);
+  try {
+    await writeFile(file, buffer);
+    console.log(`Installing ${vsix.name}…`);
+    const result = spawnSync(
+      code,
+      ['--install-extension', file, '--force'],
+      {
+        stdio: 'inherit',
+        env: childEnv(),
+        shell: process.platform === 'win32',
+      },
+    );
+    if (result.error) {
+      throw result.error;
+    }
+    if (result.status !== 0) {
+      throw new Error(`VS Code CLI exited with code ${result.status}`);
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+
+  console.log(`Done: ${release.tag_name} installed.`);
+  return 0;
+}
+
+main()
+  .then((code) => {
+    process.exitCode = code;
+  })
+  .catch((error) => {
+    console.error(`Error: ${error instanceof Error ? error.message : String(error)}`);
+    process.exitCode = 1;
+  });
