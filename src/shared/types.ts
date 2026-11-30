@@ -14,6 +14,7 @@ export type ReportKind =
   | 'merge-mainline'
   | 'release'
   | 'delete'
+  | 'create-local'
   | 'fetch'
   | 'misc';
 
@@ -127,7 +128,7 @@ export interface WebviewState {
   globalError: string | null;
 }
 
-export type WebviewTab = 'branches' | 'report';
+export type WebviewTab = 'branches' | 'remote' | 'report';
 
 export type ExtToWebview =
   | { type: 'state'; state: WebviewState }
@@ -152,7 +153,8 @@ export type WebviewToExt =
       push: boolean;
     }
   | { type: 'deleteBranches'; names: string[]; force: boolean; deleteRemote: boolean }
-  | { type: 'createLocal'; name: string }
+  | { type: 'checkoutRemote'; name: string }
+  | { type: 'createLocalMarked'; names: string[] }
   | { type: 'deleteRemoteOnly'; name: string }
   | { type: 'selection'; names: string[] }
   | { type: 'openOutput' }
@@ -166,6 +168,7 @@ export type Translator = (message: string, args?: ReadonlyArray<string | number>
 export interface UiStrings {
   appTitle: string;
   branchesTab: string;
+  remoteTab: string;
   reportTab: string;
   repositoryLabel: string;
   currentLabel: string;
@@ -183,7 +186,11 @@ export interface UiStrings {
   filterWithOrigin: string;
   filterBehind: string;
   filterMerged: string;
-  showOriginOnly: string;
+  remoteHint: string;
+  remoteEmptyTemplate: string;
+  remoteEmptyNoRemote: string;
+  createLocalMarked: string;
+  checkoutRemoteButton: string;
   markedCountTemplate: string;
   selectAll: string;
   clearSelection: string;
@@ -198,6 +205,7 @@ export interface UiStrings {
   colBehind: string;
   colLastCommit: string;
   colMerged: string;
+  colActions: string;
   currentBadge: string;
   worktreeBadge: string;
   noUpstreamBadge: string;
@@ -207,8 +215,6 @@ export interface UiStrings {
   mergedUnknown: string;
   unknownValue: string;
   localSectionTitle: string;
-  originOnlyTitle: string;
-  createLocalButton: string;
   deleteRemoteButton: string;
   emptyBranches: string;
   emptyFilter: string;
@@ -255,6 +261,7 @@ export interface UiStrings {
   noBranchesMarked: string;
   releaseSourcesEmpty: string;
   releaseNameRequired: string;
+  releaseRemoteMarksHintTemplate: string;
   deleteDialogTitle: string;
   deleteDialogBody: string;
   deleteAlsoRemoteTemplate: string;

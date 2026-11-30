@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   abortRelease,
   analyzeDivergedBranches,
+  checkoutOriginBranch,
+  createLocalBranches,
   deleteBranches,
   forceUpdateBranches,
   mergeMainlineInto,
@@ -701,5 +703,133 @@ describe('additional safety paths', () => {
         (item) => item.step === 'Release branch' && item.status === 'skipped',
       ),
     ).toBe(true);
+  });
+});
+
+describe('createLocalBranches', () => {
+  it('creates local tracking branches without switching the working tree', async () => {
+    const sandbox = newSandbox();
+    const peer = sandbox.clonePeer();
+    sandbox.createBranch('feature/one', { cwd: peer });
+    sandbox.createBranch('feature/two', { cwd: peer });
+
+    const facts = await factsFor(sandbox.work);
+    const report = await createLocalBranches(
+      gitFor(sandbox),
+      ['feature/one', 'feature/two'],
+      facts,
+      createHooks(),
+    );
+
+    expect(
+      report.items.filter((item) => item.status === 'ok').map((item) => item.branch),
+    ).toEqual(['feature/one', 'feature/two']);
+    expect(sandbox.branchExists('feature/one')).toBe(true);
+    expect(sandbox.branchExists('feature/two')).toBe(true);
+    expect(sandbox.revParse('feature/one')).toBe(sandbox.revParse('origin/feature/one'));
+    expect(sandbox.git(['symbolic-ref', '--short', 'HEAD']).trim()).toBe('main');
+    expect(
+      sandbox.git(['config', '--get', 'branch.feature/one.remote']).trim(),
+    ).toBe('origin');
+    expect(
+      sandbox.git(['config', '--get', 'branch.feature/one.merge']).trim(),
+    ).toBe('refs/heads/feature/one');
+  });
+
+  it('skips a branch that already exists locally', async () => {
+    const sandbox = newSandbox();
+    sandbox.createBranch('existing');
+
+    const facts = await factsFor(sandbox.work);
+    const report = await createLocalBranches(
+      gitFor(sandbox),
+      ['existing'],
+      facts,
+      createHooks(),
+    );
+
+    expect(report.items).toHaveLength(1);
+    expect(report.items[0]?.status).toBe('skipped');
+    expect(report.items[0]?.message).toContain('already exists locally');
+  });
+
+  it('stops between branches when the operation is cancelled', async () => {
+    const sandbox = newSandbox();
+    const peer = sandbox.clonePeer();
+    sandbox.createBranch('feature/one', { cwd: peer });
+    sandbox.createBranch('feature/two', { cwd: peer });
+
+    let calls = 0;
+    const hooks = createHooks({ isCancelled: () => calls++ > 0 });
+    const facts = await factsFor(sandbox.work);
+    const report = await createLocalBranches(
+      gitFor(sandbox),
+      ['feature/one', 'feature/two'],
+      facts,
+      hooks,
+    );
+
+    expect(report.cancelled).toBe(true);
+    expect(sandbox.branchExists('feature/one')).toBe(true);
+    expect(sandbox.branchExists('feature/two')).toBe(false);
+  });
+});
+
+describe('checkoutOriginBranch', () => {
+  it('creates the tracking branch and switches to it', async () => {
+    const sandbox = newSandbox();
+    const peer = sandbox.clonePeer();
+    sandbox.createBranch('feature/one', { cwd: peer });
+    // The Remote tab lists what the last fetch brought in; the row action
+    // itself does not fetch.
+    sandbox.fetch();
+
+    const facts = await factsFor(sandbox.work);
+    const result = await checkoutOriginBranch(
+      gitFor(sandbox),
+      'feature/one',
+      facts,
+      createHooks(),
+    );
+
+    expect(result).toEqual({ ok: true, created: true });
+    expect(sandbox.branchExists('feature/one')).toBe(true);
+    expect(sandbox.git(['symbolic-ref', '--short', 'HEAD']).trim()).toBe(
+      'feature/one',
+    );
+  });
+
+  it('switches to an existing local branch without creating it', async () => {
+    const sandbox = newSandbox();
+    sandbox.createBranch('local-only');
+    sandbox.checkout('main');
+
+    const facts = await factsFor(sandbox.work);
+    const result = await checkoutOriginBranch(
+      gitFor(sandbox),
+      'local-only',
+      facts,
+      createHooks(),
+    );
+
+    expect(result).toEqual({ ok: true, created: false });
+    expect(sandbox.git(['symbolic-ref', '--short', 'HEAD']).trim()).toBe(
+      'local-only',
+    );
+  });
+
+  it('reports a missing counterpart without touching the working tree', async () => {
+    const sandbox = newSandbox();
+    const facts = await factsFor(sandbox.work);
+    const result = await checkoutOriginBranch(
+      gitFor(sandbox),
+      'missing',
+      facts,
+      createHooks(),
+    );
+
+    expect(result.ok).toBe(false);
+    expect(result.created).toBe(false);
+    expect(sandbox.git(['symbolic-ref', '--short', 'HEAD']).trim()).toBe('main');
   });
 });

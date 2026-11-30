@@ -545,29 +545,8 @@ table.branches {
   padding: 18px !important;
 }
 
-.origin-only {
-  border-top: 1px solid var(--vscode-panel-border, var(--vscode-contrastBorder, transparent));
-  padding: 8px 14px 12px;
-  display: flex;
-  flex-direction: column;
-  max-height: 40vh;
-  min-height: 0;
-}
-
-.section-title {
-  margin: 0 0 6px;
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--vscode-descriptionForeground);
-}
-
-.origin-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding: 0;
+.remote-hint {
+  padding: 0 14px 8px;
 }
 
 .row-actions {

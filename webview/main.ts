@@ -35,13 +35,15 @@ let filter: BranchFilter = {
   behindOnly: false,
   mergedOnly: false,
 };
-let showOriginOnly = false;
+let remoteQuery = '';
 let sort: BranchSort = { key: 'name', direction: 'asc' };
+let remoteSort: BranchSort = { key: 'name', direction: 'asc' };
 let keepOnAbort = false;
 let pendingSelection = false;
 let lastRepoId: string | null = null;
 let pendingDialog: 'release' | 'delete' | null = null;
 let visibleLocalNames: string[] = [];
+let visibleRemoteNames: string[] = [];
 let toastTimer: number | undefined;
 
 interface ElProps {
@@ -212,6 +214,33 @@ function sameSelection(set: Set<string>, names: string[]): boolean {
   return names.every((name) => set.has(name));
 }
 
+function localMarkedNames(): string[] {
+  const repo = state?.repo;
+  if (!repo) {
+    return [];
+  }
+  const localNames = new Set(repo.branches.map((branch) => branch.name));
+  return [...selected].filter((name) => localNames.has(name));
+}
+
+function remoteMarkedNames(): string[] {
+  const repo = state?.repo;
+  if (!repo) {
+    return [];
+  }
+  const remoteNames = new Set(repo.originOnly.map((branch) => branch.name));
+  return [...selected].filter((name) => remoteNames.has(name));
+}
+
+function clearMarks(names: string[]): void {
+  pendingSelection = true;
+  for (const name of names) {
+    selected.delete(name);
+  }
+  post({ type: 'selection', names: [...selected] });
+  render();
+}
+
 function applyState(next: WebviewState): void {
   state = next;
   const repo = next.repo;
@@ -219,9 +248,14 @@ function applyState(next: WebviewState): void {
     lastRepoId = next.repoId;
     pendingSelection = false;
   }
-  const localNames = new Set(repo?.branches.map((branch) => branch.name) ?? []);
+  // The selection spans both tabs: a remote-only branch keeps its mark when it
+  // is created locally, because the mark is stored by name.
+  const knownNames = new Set([
+    ...(repo?.branches.map((branch) => branch.name) ?? []),
+    ...(repo?.originOnly.map((branch) => branch.name) ?? []),
+  ]);
   for (const name of [...selected]) {
-    if (!localNames.has(name)) {
+    if (!knownNames.has(name)) {
       selected.delete(name);
     }
   }
@@ -297,6 +331,8 @@ function render(): void {
   const content = el('div', { className: 'content' });
   if (tab === 'branches') {
     content.append(renderBranchesTab());
+  } else if (tab === 'remote') {
+    content.append(renderRemoteTab());
   } else {
     content.append(renderReport());
   }
@@ -392,7 +428,11 @@ function renderTabs(): HTMLElement {
     });
     return node;
   };
-  tabs.append(makeTab('branches', s.branchesTab), makeTab('report', s.reportTab));
+  tabs.append(
+    makeTab('branches', s.branchesTab),
+    makeTab('remote', s.remoteTab),
+    makeTab('report', s.reportTab),
+  );
   return tabs;
 }
 
@@ -506,7 +546,8 @@ function renderBranchesTab(): HTMLElement {
   }
 
   const locked = Boolean(repo.busy) || Boolean(repo.checkpoint);
-  const hasSelection = selected.size > 0;
+  const markedNames = localMarkedNames();
+  const hasSelection = markedNames.length > 0;
 
   const toolbar = el('div', { className: 'toolbar' });
   toolbar.append(
@@ -515,14 +556,14 @@ function renderBranchesTab(): HTMLElement {
     }),
     button(
       s.updateFromOrigin,
-      () => post({ type: 'updateMarked', names: [...selected] }),
+      () => post({ type: 'updateMarked', names: markedNames }),
       {
         disabled: locked || !hasSelection || !repo.hasRemote,
       },
     ),
     button(
       s.mergeMainline,
-      () => post({ type: 'mergeMainline', names: [...selected] }),
+      () => post({ type: 'mergeMainline', names: markedNames }),
       {
         disabled: locked || !hasSelection || !repo.mainlineRef || !repo.hasRemote,
       },
@@ -538,21 +579,15 @@ function renderBranchesTab(): HTMLElement {
   const marked = el('span', {
     className: 'marked',
     id: 'marked-count',
-    text: fmt(s.markedCountTemplate, [selected.size]),
+    text: fmt(s.markedCountTemplate, [markedNames.length]),
   });
   toolbar.append(el('span', { className: 'spacer' }), marked);
   if (hasSelection) {
     toolbar.append(
-      button(
-        s.clearSelection,
-        () => {
-          pendingSelection = true;
-          selected.clear();
-          post({ type: 'selection', names: [] });
-          render();
-        },
-        { variant: 'ghost', small: true },
-      ),
+      button(s.clearSelection, () => clearMarks(markedNames), {
+        variant: 'ghost',
+        small: true,
+      }),
     );
   }
   wrap.append(toolbar);
@@ -595,10 +630,6 @@ function renderBranchesTab(): HTMLElement {
     }),
     toggle(s.filterMerged, filter.mergedOnly, (next) => {
       filter = { ...filter, mergedOnly: next };
-      render();
-    }),
-    toggle(s.showOriginOnly, showOriginOnly, (next) => {
-      showOriginOnly = next;
       render();
     }),
   );
@@ -712,11 +743,6 @@ function renderTableArea(areaOverride?: HTMLElement): void {
     area.append(scroll);
   }
 
-  const originOnly = renderOriginOnly();
-  if (originOnly) {
-    area.append(originOnly);
-  }
-
   const scroller = area.querySelector<HTMLElement>('#table-scroll');
   if (scroller) {
     scroller.scrollTop = previousScroll;
@@ -827,55 +853,212 @@ function renderBranchRow(branch: BranchInfo): HTMLTableRowElement {
   return row;
 }
 
-function renderOriginOnly(): HTMLElement | null {
-  if (!showOriginOnly || !state?.repo) {
-    return null;
-  }
+function renderRemoteTab(): HTMLElement {
   const s = strings();
-  const repo = state.repo;
-  const list = sortOriginOnly(
-    filterOriginOnly(repo.originOnly, filter, true),
-    sort,
-  );
-  const wrap = el('div', { className: 'origin-only' });
-  wrap.append(el('h3', { className: 'section-title', text: s.originOnlyTitle }));
-  if (list.length === 0) {
-    wrap.append(emptyBlock(s.emptyFilter));
+  const repo = state?.repo;
+  const wrap = el('div', { className: 'branches-tab' });
+  if (!repo) {
+    wrap.append(emptyBlock(s.emptyBranches));
     return wrap;
   }
 
-  const table = el('table', { className: 'branches' });
-  const thead = el('thead');
-  const header = el('tr');
-  header.append(
-    el('th', { text: s.colBranch }),
-    el('th', { text: s.colLastCommit }),
-    el('th'),
+  const locked = Boolean(repo.busy) || Boolean(repo.checkpoint);
+  const markedNames = remoteMarkedNames();
+
+  const toolbar = el('div', { className: 'toolbar' });
+  toolbar.append(
+    button(
+      s.createLocalMarked,
+      () => post({ type: 'createLocalMarked', names: markedNames }),
+      {
+        disabled: locked || markedNames.length === 0 || !repo.hasRemote,
+      },
+    ),
+    el('span', { className: 'spacer' }),
+    el('span', {
+      className: 'marked',
+      id: 'marked-count',
+      text: fmt(s.markedCountTemplate, [markedNames.length]),
+    }),
   );
-  thead.append(header);
-  table.append(thead);
-
-  const tbody = el('tbody');
-  for (const branch of list) {
-    tbody.append(renderOriginOnlyRow(branch));
+  if (markedNames.length > 0) {
+    toolbar.append(
+      button(s.clearSelection, () => clearMarks(markedNames), {
+        variant: 'ghost',
+        small: true,
+      }),
+    );
   }
-  table.append(tbody);
+  wrap.append(toolbar);
+  wrap.append(el('div', { className: 'meta remote-hint', text: s.remoteHint }));
 
-  const scroll = el('div', { className: 'table-scroll origin-scroll' });
-  scroll.append(table);
-  wrap.append(scroll);
+  const filters = el('div', { className: 'filters' });
+  const search = el('input', {
+    className: 'search',
+    type: 'search',
+    placeholder: s.searchPlaceholder,
+  });
+  search.value = remoteQuery;
+  search.addEventListener('input', () => {
+    remoteQuery = search.value;
+    renderRemoteArea();
+  });
+  filters.append(search);
+  wrap.append(filters);
+
+  const area = el('div', { className: 'table-area', id: 'table-area' });
+  wrap.append(area);
+  renderRemoteArea(area);
   return wrap;
 }
 
-function renderOriginOnlyRow(branch: OriginOnlyBranchInfo): HTMLTableRowElement {
+function remoteSortHeader(label: string, key: BranchSortKey): HTMLTableCellElement {
+  const th = el('th');
+  const b = el('button', { className: 'sort-button', type: 'button' });
+  b.append(
+    el('span', { text: label }),
+    el('span', {
+      className: 'sort-arrow',
+      text:
+        remoteSort.key === key
+          ? remoteSort.direction === 'asc'
+            ? '↑'
+            : '↓'
+          : '',
+    }),
+  );
+  b.addEventListener('click', () => {
+    remoteSort =
+      remoteSort.key === key
+        ? { key, direction: remoteSort.direction === 'asc' ? 'desc' : 'asc' }
+        : { key, direction: 'asc' };
+    renderRemoteArea();
+  });
+  th.append(b);
+  return th;
+}
+
+function renderRemoteArea(areaOverride?: HTMLElement): void {
+  const area = areaOverride ?? document.getElementById('table-area');
+  if (!area) {
+    return;
+  }
+  const previousScroll =
+    area.querySelector<HTMLElement>('#table-scroll')?.scrollTop ?? 0;
+  clear(area);
+  const s = strings();
+  const repo = state?.repo;
+  if (!repo) {
+    return;
+  }
+
+  visibleRemoteNames = [];
+  if (!repo.hasRemote) {
+    area.append(emptyBlock(s.noRemote, s.remoteEmptyNoRemote));
+    updateMarkedUi();
+    return;
+  }
+
+  const visible = sortOriginOnly(
+    filterOriginOnly(repo.originOnly, remoteQuery),
+    remoteSort,
+  );
+  visibleRemoteNames = visible.map((branch) => branch.name);
+
+  if (repo.originOnly.length === 0) {
+    area.append(emptyBlock(fmt(s.remoteEmptyTemplate, [repo.remote])));
+  } else {
+    const scroll = el('div', { className: 'table-scroll', id: 'table-scroll' });
+    const table = el('table', { className: 'branches' });
+    const thead = el('thead');
+    const headerRow = el('tr');
+
+    const selectAllCell = el('th', { className: 'cell-check' });
+    const selectAll = el('input', {
+      type: 'checkbox',
+      attrs: { 'aria-label': s.selectAll, id: 'select-all-visible' },
+    });
+    const allSelected =
+      visible.length > 0 && visible.every((branch) => selected.has(branch.name));
+    const someSelected = visible.some((branch) => selected.has(branch.name));
+    selectAll.checked = allSelected;
+    selectAll.indeterminate = someSelected && !allSelected;
+    selectAll.addEventListener('change', () => {
+      pendingSelection = true;
+      for (const branch of visible) {
+        if (selectAll.checked) {
+          selected.add(branch.name);
+        } else {
+          selected.delete(branch.name);
+        }
+      }
+      post({ type: 'selection', names: [...selected] });
+      render();
+    });
+    selectAllCell.append(selectAll);
+
+    headerRow.append(
+      selectAllCell,
+      remoteSortHeader(s.colBranch, 'name'),
+      remoteSortHeader(s.colLastCommit, 'date'),
+      el('th', { className: 'row-actions', text: s.colActions }),
+    );
+    thead.append(headerRow);
+    table.append(thead);
+
+    const tbody = el('tbody');
+    if (visible.length === 0) {
+      const row = el('tr');
+      const cell = el('td', { className: 'empty-cell', text: s.emptyFilter });
+      cell.colSpan = 4;
+      row.append(cell);
+      tbody.append(row);
+    } else {
+      for (const branch of visible) {
+        tbody.append(renderRemoteRow(branch));
+      }
+    }
+    table.append(tbody);
+    scroll.append(table);
+    area.append(scroll);
+  }
+
+  const scroller = area.querySelector<HTMLElement>('#table-scroll');
+  if (scroller) {
+    scroller.scrollTop = previousScroll;
+  }
+  updateMarkedUi();
+}
+
+function renderRemoteRow(branch: OriginOnlyBranchInfo): HTMLTableRowElement {
   const s = strings();
   const repo = state?.repo;
   const row = el('tr');
+
+  const checkCell = el('td', { className: 'cell-check' });
+  const checkbox = el('input', {
+    type: 'checkbox',
+    checked: selected.has(branch.name),
+    attrs: { 'aria-label': branch.name },
+  });
+  checkbox.addEventListener('change', () => {
+    pendingSelection = true;
+    if (checkbox.checked) {
+      selected.add(branch.name);
+    } else {
+      selected.delete(branch.name);
+    }
+    post({ type: 'selection', names: [...selected] });
+    render();
+  });
+  checkCell.append(checkbox);
+
   const nameCell = el('td');
   nameCell.append(el('span', { className: 'branch-name', text: branch.name }));
   if (branch.isMainline) {
     nameCell.append(badge(s.mainlineBadge, 'mainline'));
   }
+
   const dateCell = el('td', { className: 'commit' });
   dateCell.append(
     el('div', {
@@ -887,12 +1070,13 @@ function renderOriginOnlyRow(branch: OriginOnlyBranchInfo): HTMLTableRowElement 
       text: branch.lastCommitAuthor || s.unknownValue,
     }),
   );
+
   const actions = el('td', { className: 'row-actions' });
   const locked = Boolean(repo?.busy) || Boolean(repo?.checkpoint);
   actions.append(
     button(
-      s.createLocalButton,
-      () => post({ type: 'createLocal', name: branch.name }),
+      s.checkoutRemoteButton,
+      () => post({ type: 'checkoutRemote', name: branch.name }),
       { variant: 'ghost', small: true, disabled: locked },
     ),
     button(
@@ -905,7 +1089,7 @@ function renderOriginOnlyRow(branch: OriginOnlyBranchInfo): HTMLTableRowElement 
       },
     ),
   );
-  row.append(nameCell, dateCell, actions);
+  row.append(checkCell, nameCell, dateCell, actions);
   return row;
 }
 
@@ -913,16 +1097,19 @@ function updateMarkedUi(): void {
   const s = strings();
   const counter = document.getElementById('marked-count');
   if (counter) {
-    counter.textContent = fmt(s.markedCountTemplate, [selected.size]);
+    const count =
+      tab === 'remote' ? remoteMarkedNames().length : localMarkedNames().length;
+    counter.textContent = fmt(s.markedCountTemplate, [count]);
   }
   const selectAll = document.getElementById(
     'select-all-visible',
   ) as HTMLInputElement | null;
   if (selectAll) {
+    const visibleNames = tab === 'remote' ? visibleRemoteNames : visibleLocalNames;
     const allSelected =
-      visibleLocalNames.length > 0 &&
-      visibleLocalNames.every((name) => selected.has(name));
-    const someSelected = visibleLocalNames.some((name) => selected.has(name));
+      visibleNames.length > 0 &&
+      visibleNames.every((name) => selected.has(name));
+    const someSelected = visibleNames.some((name) => selected.has(name));
     selectAll.checked = allSelected;
     selectAll.indeterminate = someSelected && !allSelected;
   }
@@ -1210,6 +1397,18 @@ function openReleaseDialog(): void {
   };
   renderOrder();
   content.append(field(s.releaseOrderLabel, orderList));
+
+  const remoteMarks = [...selected].filter(
+    (name) => !repo.branches.some((branch) => branch.name === name),
+  );
+  if (remoteMarks.length > 0) {
+    content.append(
+      el('div', {
+        className: 'hint',
+        text: fmt(s.releaseRemoteMarksHintTemplate, [remoteMarks.length]),
+      }),
+    );
+  }
 
   const pushLabel = el('label', { className: 'checkbox-row' });
   const pushCheckbox = el('input', { type: 'checkbox' });

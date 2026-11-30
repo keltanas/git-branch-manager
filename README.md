@@ -87,6 +87,12 @@ repository code, and running them from a panel is not worth the risk.
 - **Merge the mainline into several branches and push.** Each branch is checked
   out, merged and pushed. A conflicted branch is aborted and skipped while the
   rest continue. Pushes are never forced.
+- **Browse the remote and create branches locally.** The **Remote** tab lists
+  branches that exist on the configured remote but not locally. Search filters
+  the list as you type; mark several branches and press **Create local
+  branches** to create local tracking branches in one run, without switching
+  the working tree. A row-level **Check out** creates the branch and switches
+  to it.
 - **Build a release branch.** Choose a name (the next `release-vX.Y.Z` is
   suggested), a base and an ordered list of branches. Merges use `--no-ff`.
   A conflict pauses the build: resolve it and continue, or abort and return to
@@ -108,9 +114,12 @@ Manager**) or with the Branch Manager button in the Source Control title bar.
    for failed steps. The same log is in the **Git Branch Manager** output
    channel.
 
-The **Origin-only** toggle shows remote branches without a local counterpart.
-From there you can create a local tracking branch or delete the branch on the
-remote.
+The **Remote** tab lists branches that do not exist locally. Mark several and
+press **Create local branches**; the working tree stays on its current branch.
+The row-level **Check out** also switches to that branch. The selection is
+shared with the local table, so branches created this way stay marked and are
+ready for **Build release**. A release dialog warns when some marked branches
+still exist only on the remote.
 
 ## Commands
 
@@ -151,6 +160,10 @@ per folder.
   offers to restore it when you are back on the original branch.
 - Inactive branches are updated fast-forward only. A diverged branch is never
   rewritten silently.
+- Creating local branches from the **Remote** tab never switches the working
+  tree. The row-level **Check out** does switch; if local changes block it, the
+  checkout fails, the working tree stays untouched, and the local branch it just
+  created stays in place.
 - Pushes are never forced. A rejected push is reported and the run continues,
   unless `stopOnFirstError` is on.
 - The current branch and the mainline cannot be deleted. Branches checked out in
@@ -169,6 +182,10 @@ per folder.
 - Updating an inactive branch is fast-forward only. A branch with local commits
   that diverged from the remote needs an explicit force update, a manual pull or
   a temporary checkout.
+- **Create local branches** cannot check out several branches at once: one
+  working tree has one current branch. It creates the branches and leaves the
+  current branch alone. **Check out** handles one branch and does not stash
+  local changes; a blocked checkout is reported instead.
 - Batch operations are sequential and use one working tree; worktrees are not
   used to parallelise branch updates.
 - Cancellation is honoured between git steps. The running git command is not

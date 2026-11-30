@@ -12,6 +12,8 @@ import {
 import {
   analyzeDivergedBranches,
   abortRelease,
+  checkoutOriginBranch,
+  createLocalBranches,
   deleteBranches,
   DivergedBranch,
   fetchRemote,
@@ -289,10 +291,15 @@ export class ExtensionController implements vscode.Disposable, PanelHost {
     const suggestion = await suggestReleaseNameForRepo(git, model, config.releasePattern);
     const checkpoint = this.store.getCheckpoint(root);
     const unmerged = checkpoint ? await getUnmergedPaths(git) : [];
-    const localNames = new Set(model.branches.map((branch) => branch.name));
+    // The selection is shared by both tabs: a branch marked on the Remote tab
+    // stays marked after it is created locally.
+    const knownNames = new Set([
+      ...model.branches.map((branch) => branch.name),
+      ...model.originOnly.map((branch) => branch.name),
+    ]);
     const selected = this.store
       .getSelection(root)
-      .filter((name) => localNames.has(name));
+      .filter((name) => knownNames.has(name));
 
     const selectedUnmergedCommits: Record<string, number> = {};
     if (model.mainlineRef) {
@@ -411,7 +418,16 @@ export class ExtensionController implements vscode.Disposable, PanelHost {
       return;
     }
     panel.postState(state);
-    this.updateHasMarked(state.repo?.selected.length ?? 0);
+    this.updateHasMarked(this.localMarkedCount(state));
+  }
+
+  private localMarkedCount(state: WebviewState): number {
+    const repo = state.repo;
+    if (!repo) {
+      return 0;
+    }
+    const localNames = new Set(repo.branches.map((branch) => branch.name));
+    return repo.selected.filter((name) => localNames.has(name)).length;
   }
 
   private scheduleRefresh(): void {
@@ -513,10 +529,13 @@ export class ExtensionController implements vscode.Disposable, PanelHost {
           deleteRemote: Boolean(message.deleteRemote),
         });
         break;
-      case 'createLocal':
-        await this.runCreateLocal(
+      case 'checkoutRemote':
+        await this.runCheckoutRemote(
           typeof message.name === 'string' ? message.name : '',
         );
+        break;
+      case 'createLocalMarked':
+        await this.runCreateLocalMarked(this.stringArray(message.names));
         break;
       case 'deleteRemoteOnly':
         await this.runDeleteRemoteOnly(
@@ -528,7 +547,8 @@ export class ExtensionController implements vscode.Disposable, PanelHost {
         if (repo) {
           const names = this.stringArray(message.names);
           this.store.setSelection(this.repoId(repo), names);
-          this.updateHasMarked(names.length);
+          // The refresh recomputes the local marked count for the palette
+          // context; remote-only marks do not enable local actions.
           this.scheduleRefresh();
         }
         break;
@@ -660,18 +680,18 @@ export class ExtensionController implements vscode.Disposable, PanelHost {
     label: string,
     runner: (context: OpContext, hooks: OperationHooks) => Promise<OperationOutcome>,
     options: RunOptions = {},
-  ): Promise<void> {
+  ): Promise<OperationOutcome | null> {
     if (!this.claimBusy(label)) {
-      return;
+      return null;
     }
     try {
       const context = await this.currentContext();
       if (!context) {
-        return;
+        return null;
       }
       if (!options.allowCheckpoint) {
         if (this.guardCheckpoint(context.root)) {
-          return;
+          return null;
         }
       }
       void this.refresh();
@@ -732,10 +752,12 @@ export class ExtensionController implements vscode.Disposable, PanelHost {
       if (outcome.diverged && outcome.diverged.length > 0) {
         void this.offerForceUpdate(context, outcome.diverged);
       }
+      return outcome;
     } catch (error) {
       const message = errorMessage(error);
       this.output.appendLine(message);
       this.showError(t('Operation failed: {0}', [message]));
+      return null;
     } finally {
       this.busyLabel = null;
       try {
@@ -1091,11 +1113,37 @@ export class ExtensionController implements vscode.Disposable, PanelHost {
     }));
   }
 
-  private async runCreateLocal(name: string): Promise<void> {
+  private async runCreateLocalMarked(names: string[]): Promise<void> {
+    if (names.length === 0) {
+      this.panel?.postToast('error', t('Mark at least one remote branch first.'));
+      return;
+    }
+    const outcome = await this.runOperation(
+      t('Create local branches'),
+      async (context, hooks) => ({
+        report: await createLocalBranches(context.git, names, context.facts, hooks),
+      }),
+      { marksFetch: true },
+    );
+    if (!outcome) {
+      return;
+    }
+    const created = outcome.report.items.filter(
+      (item) => item.step === t('Create locally') && item.status === 'ok',
+    ).length;
+    if (created > 0) {
+      this.panel?.postToast(
+        'info',
+        t('{0} branch(es) created locally', [created]),
+      );
+    }
+  }
+
+  private async runCheckoutRemote(name: string): Promise<void> {
     if (!name) {
       return;
     }
-    if (!this.claimBusy(t('Create local'))) {
+    if (!this.claimBusy(t('Check out'))) {
       return;
     }
     try {
@@ -1103,26 +1151,26 @@ export class ExtensionController implements vscode.Disposable, PanelHost {
       if (!context) {
         return;
       }
-      if (!context.model.originOnly.some((branch) => branch.name === name)) {
-        this.showError(t('Branch {0} does not exist', [name]));
+      if (this.guardCheckpoint(context.root)) {
         return;
       }
-      const result = await context.git.runSafe([
-        'branch',
-        '--track',
+      const result = await checkoutOriginBranch(
+        context.git,
         name,
-        `refs/remotes/${context.facts.remote}/${name}`,
-      ]);
-      if (result.exitCode === 0) {
-        void vscode.window.showInformationMessage(
-          t('Branch {0} created locally', [name]),
-        );
-      } else {
+        context.facts,
+        { t: (message, args) => t(message, args) },
+      );
+      if (!result.ok) {
         this.showError(
-          lastLines(result.stderr || result.stdout) ||
-            t('Operation failed: {0}', ['']),
+          t('Could not check out {0}: {1}', [name, result.error ?? '']),
         );
+        return;
       }
+      void vscode.window.showInformationMessage(
+        result.created
+          ? t('Created {0} and switched to it', [name])
+          : t('Switched to {0}', [name]),
+      );
     } finally {
       this.busyLabel = null;
       await this.refresh();
@@ -1188,7 +1236,17 @@ export class ExtensionController implements vscode.Disposable, PanelHost {
     if (!repo) {
       return;
     }
-    const names = this.store.getSelection(this.repoId(repo));
+    const config = this.config(repo);
+    const model = await readRepoModel(this.gitClient(this.repoId(repo)), {
+      remote: config.remote,
+      mainline: config.mainline,
+    });
+    const localNames = new Set(model.branches.map((branch) => branch.name));
+    // The shared selection may also contain remote-only marks; palette actions
+    // work on local branches only.
+    const names = this.store
+      .getSelection(this.repoId(repo))
+      .filter((name) => localNames.has(name));
     if (names.length === 0) {
       void vscode.window.showInformationMessage(
         t('Mark at least one local branch first.'),

@@ -1645,6 +1645,147 @@ export async function forceUpdateBranches(
   return finishReport(report);
 }
 
+export async function createLocalBranches(
+  git: GitClient,
+  names: string[],
+  facts: RepoFacts,
+  hooks: OperationHooks,
+): Promise<OperationReport> {
+  const t = hooks.t;
+  const report = createReport('create-local');
+  const unique = [...new Set(names)];
+
+  if (unique.length === 0) {
+    return finishReport(report);
+  }
+
+  if (!facts.hasRemote) {
+    for (const name of unique) {
+      addItem(
+        report,
+        name,
+        t('Create locally'),
+        'failed',
+        t('Remote {0} is not configured', [facts.remote]),
+      );
+    }
+    return finishReport(report);
+  }
+
+  hooks.progress?.(t('Fetching {0}…', [facts.remote]));
+  const fetched = await git.runSafe(['fetch', facts.remote, '--prune'], { timeout: 120000 });
+  if (fetched.exitCode !== 0) {
+    for (const name of unique) {
+      addItem(report, name, t('Fetch'), 'failed', errText(fetched));
+    }
+    return finishReport(report);
+  }
+
+  let stopped = false;
+  for (const name of unique) {
+    if (hooks.isCancelled?.()) {
+      report.cancelled = true;
+      break;
+    }
+    if (stopped) {
+      addItem(report, name, t('Create locally'), 'skipped', t('Skipped after an error'));
+      continue;
+    }
+
+    const localRef = `refs/heads/${name}`;
+    if (await refExists(git, localRef)) {
+      addItem(
+        report,
+        name,
+        t('Create locally'),
+        'skipped',
+        t('Branch {0} already exists locally', [name]),
+      );
+      continue;
+    }
+    const remote = remoteRef(facts, name);
+    if (!(await refExists(git, remote))) {
+      addItem(
+        report,
+        name,
+        t('Create locally'),
+        'skipped',
+        t('Branch {0} has no {1} counterpart', [name, facts.remote]),
+      );
+      continue;
+    }
+
+    hooks.progress?.(t('Creating {0} locally…', [name]));
+    const created = await git.runSafe(['branch', '--track', name, remote]);
+    if (created.exitCode === 0) {
+      addItem(
+        report,
+        name,
+        t('Create locally'),
+        'ok',
+        t('Branch {0} created locally', [name]),
+      );
+    } else {
+      addItem(report, name, t('Create locally'), 'failed', errText(created));
+      if (facts.stopOnFirstError) {
+        stopped = true;
+      }
+    }
+  }
+
+  return finishReport(report);
+}
+
+export interface OriginCheckoutResult {
+  ok: boolean;
+  created: boolean;
+  error?: string;
+}
+
+export async function checkoutOriginBranch(
+  git: GitClient,
+  name: string,
+  facts: RepoFacts,
+  hooks: OperationHooks,
+): Promise<OriginCheckoutResult> {
+  const t = hooks.t;
+  if (!name) {
+    return { ok: false, created: false, error: t('Invalid branch name') };
+  }
+  if (!facts.hasRemote) {
+    return {
+      ok: false,
+      created: false,
+      error: t('Remote {0} is not configured', [facts.remote]),
+    };
+  }
+
+  let created = false;
+  if (!(await refExists(git, `refs/heads/${name}`))) {
+    const remote = remoteRef(facts, name);
+    if (!(await refExists(git, remote))) {
+      return {
+        ok: false,
+        created: false,
+        error: t('Branch {0} has no {1} counterpart', [name, facts.remote]),
+      };
+    }
+    hooks.progress?.(t('Creating {0} locally…', [name]));
+    const result = await git.runSafe(['branch', '--track', name, remote]);
+    if (result.exitCode !== 0) {
+      return { ok: false, created: false, error: errText(result) };
+    }
+    created = true;
+  }
+
+  hooks.progress?.(t('Checking out {0}…', [name]));
+  const checkedOut = await git.runSafe(['checkout', name]);
+  if (checkedOut.exitCode !== 0) {
+    return { ok: false, created, error: errText(checkedOut) };
+  }
+  return { ok: true, created };
+}
+
 export async function fetchRemote(
   git: GitClient,
   remote: string,

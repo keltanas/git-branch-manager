@@ -42,18 +42,9 @@ export function filterLocalBranches(branches: BranchInfo[], filter: BranchFilter
 
 export function filterOriginOnly(
   branches: OriginOnlyBranchInfo[],
-  filter: BranchFilter,
-  showOriginOnly: boolean,
+  query: string,
 ): OriginOnlyBranchInfo[] {
-  if (!showOriginOnly) {
-    return [];
-  }
-  return branches.filter((branch) => {
-    if (!matchesQuery(branch.name, filter.query)) {
-      return false;
-    }
-    return true;
-  });
+  return branches.filter((branch) => matchesQuery(branch.name, query));
 }
 
 function compareNames(a: string, b: string): number {

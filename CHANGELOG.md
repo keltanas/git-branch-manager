@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.0 — 2026-11-30
+
+- Added a **Remote** tab that lists branches existing only on the configured
+  remote, with the same lightweight search and checkboxes as the local table.
+  Marked branches can be created locally in one batch without switching the
+  working tree; a row action checks one out. The selection is shared with the
+  local table, so the new branches stay marked and can go straight into a
+  release build.
+- Removed the **Origin-only** toggle from the local table; the new tab replaces
+  it and keeps the per-row remote deletion.
+
 ## 0.1.4 — 2026-11-30
 
 - Added a POSIX `sh` installer that needs only `sh`, `curl` and VS Code. The

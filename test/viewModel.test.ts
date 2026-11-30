@@ -5,6 +5,7 @@ import {
   filterLocalBranches,
   filterOriginOnly,
   sortLocalBranches,
+  sortOriginOnly,
   type BranchFilter,
   type BranchSort,
 } from '../src/shared/viewModel';
@@ -67,14 +68,29 @@ describe('filterOriginOnly', () => {
     { name: 'other', isMainline: true, lastCommitDate: 2, lastCommitAuthor: 'B' },
   ];
 
-  it('returns nothing when the toggle is off', () => {
-    expect(filterOriginOnly(branches, filter, false)).toEqual([]);
+  it('returns every branch for an empty query', () => {
+    expect(filterOriginOnly(branches, '').map((b) => b.name)).toEqual([
+      'origin-only',
+      'other',
+    ]);
   });
 
-  it('applies the query when the toggle is on', () => {
+  it('matches names case-insensitively', () => {
     expect(
-      filterOriginOnly(branches, { ...filter, query: 'origin' }, true).map((b) => b.name),
+      filterOriginOnly(branches, 'ORIGIN').map((b) => b.name),
     ).toEqual(['origin-only']);
+  });
+
+  it('sorts by date or by name', () => {
+    expect(
+      sortOriginOnly(branches, { key: 'date', direction: 'desc' }).map((b) => b.name),
+    ).toEqual(['other', 'origin-only']);
+    expect(
+      sortOriginOnly(branches, { key: 'date', direction: 'asc' }).map((b) => b.name),
+    ).toEqual(['origin-only', 'other']);
+    expect(
+      sortOriginOnly(branches, { key: 'name', direction: 'desc' }).map((b) => b.name),
+    ).toEqual(['other', 'origin-only']);
   });
 });
 
