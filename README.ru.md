@@ -23,34 +23,42 @@ ID расширения — `keltanas.git-branch-manager`. Обновления 
 следующий `.vsix` и установите его снова, VS Code заменит расширение с тем же
 ID. В каждом релизе есть `SHA256SUMS.txt`, если хочется сначала проверить файл.
 
-Если каждый раз ходить в Releases надоест, в репозитории есть небольшой
-установщик: он берёт последний релиз, сверяет контрольную сумму и вызывает CLI
-VS Code.
+Если каждый раз ходить в Releases надоест: на macOS и Linux установщику нужны
+только `sh` и `curl`, которые уже есть.
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/keltanas/git-branch-manager/master/scripts/install-from-github.mjs
-node install-from-github.mjs                # последний релиз
-node install-from-github.mjs --tag vX.Y.Z   # конкретная версия
+curl -fsSL https://raw.githubusercontent.com/keltanas/git-branch-manager/master/scripts/install-from-github.sh | sh
 ```
 
-Если не хочется хранить файл, есть однострочник:
+Это запускает скрипт прямо с `master`, ничего не сохраняя. Если хочется сначала
+прочитать — скачайте файл; вместо `master` в URL можно поставить тег. У
+сохранённого скрипта можно указать версию:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/keltanas/git-branch-manager/master/scripts/install-from-github.mjs | node --input-type=module
+curl -fsSLO https://raw.githubusercontent.com/keltanas/git-branch-manager/master/scripts/install-from-github.sh
+sh install-from-github.sh
+sh install-from-github.sh --tag vX.Y.Z
 ```
 
-Он запускает скрипт прямо с `master`, ничего не сохраняя. Если хочется сначала
-прочитать — скачайте файл; вместо `master` в URL можно поставить тег.
-
-Нужен Node.js 18+. Команда `code` должна быть в `PATH`; если её там нет, скрипт
-сам проверит стандартные места установки на macOS и Linux. Повторный запуск
-обновляет расширение. В Windows скачайте скрипт из репозитория и запустите через
-`node`; если `code` не в `PATH`, установите `.vsix` через окно Extensions.
-
-На macOS, если **Shell Command: Install 'code' command in PATH** никогда не
+Скрипт скачивает `.vsix`, сверяет его с `SHA256SUMS.txt` и выполняет
+`code --install-extension --force`. Повторный запуск обновляет расширение. На
+macOS, если **Shell Command: Install 'code' command in PATH** никогда не
 выполнялась, скрипт сам найдёт
 `/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code` (и путь
 для Insiders).
+
+Если нужен Node.js или вы на Windows, есть эквивалентный установщик на Node:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/keltanas/git-branch-manager/master/scripts/install-from-github.mjs
+node install-from-github.mjs
+node install-from-github.mjs --tag vX.Y.Z
+```
+
+Ему нужен Node.js 18+, `--tag` он тоже понимает. В Windows, если `code` не в
+`PATH`, установите `.vsix` через окно Extensions.
+
+В Marketplace и Open VSX расширения пока нет.
 
 В Marketplace и Open VSX расширения пока нет.
 

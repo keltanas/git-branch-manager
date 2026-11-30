@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.4 — 2026-11-30
+
+- Added a POSIX `sh` installer that needs only `sh`, `curl` and VS Code. The
+  README now uses it as the primary install path; the Node installer stays for
+  Windows and for people who prefer it.
+
 ## 0.1.3 — 2026-11-30
 
 - The installer example now uses a `vX.Y.Z` placeholder instead of a release

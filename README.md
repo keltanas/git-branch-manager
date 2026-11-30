@@ -23,33 +23,40 @@ The extension ID is `keltanas.git-branch-manager`. Updates are manual: download
 the next `.vsix` and install it again, and VS Code replaces the same ID. Every
 release includes `SHA256SUMS.txt` if you want to check the file first.
 
-If clicking through Releases gets old, there is a small installer that fetches
-the latest release, verifies its checksum and calls the VS Code CLI:
+If clicking through Releases gets old: on macOS and Linux the installer needs
+only `sh` and `curl`, both of which are already there.
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/keltanas/git-branch-manager/master/scripts/install-from-github.mjs
-node install-from-github.mjs                # latest release
-node install-from-github.mjs --tag vX.Y.Z   # a specific release
-```
-
-If you do not want to keep the file, it is also a one-liner:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/keltanas/git-branch-manager/master/scripts/install-from-github.mjs | node --input-type=module
+curl -fsSL https://raw.githubusercontent.com/keltanas/git-branch-manager/master/scripts/install-from-github.sh | sh
 ```
 
 That runs the script from `master` without saving it. Download it first if you
-want to read it, or put a tag in the URL instead of `master`.
+want to read it, or put a tag in the URL instead of `master`. The saved version
+takes a release tag:
 
-It needs Node.js 18+. The VS Code CLI should be on `PATH`; if it is not, the
-script also checks the standard macOS and Linux install locations. Running the
-same command again updates the extension. On Windows, download the script from
-the repository and run it with `node`; if `code` is not on `PATH`, install the
-`.vsix` through the Extensions view instead.
+```bash
+curl -fsSLO https://raw.githubusercontent.com/keltanas/git-branch-manager/master/scripts/install-from-github.sh
+sh install-from-github.sh
+sh install-from-github.sh --tag vX.Y.Z
+```
 
-On macOS, if you never ran **Shell Command: Install 'code' command in PATH**,
-the script finds `/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code`
+The script downloads the `.vsix`, checks it against `SHA256SUMS.txt` and runs
+`code --install-extension --force`. Running it again updates the extension. On
+macOS, if you never ran **Shell Command: Install 'code' command in PATH**, it
+finds `/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code`
 (and the Insiders path) itself.
+
+If you prefer Node.js or you are on Windows, there is an equivalent Node
+installer:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/keltanas/git-branch-manager/master/scripts/install-from-github.mjs
+node install-from-github.mjs
+node install-from-github.mjs --tag vX.Y.Z
+```
+
+It needs Node.js 18+ and also accepts `--tag`. On Windows, if `code` is not on
+`PATH`, install the `.vsix` through the Extensions view instead.
 
 There is no Marketplace or Open VSX listing yet.
 
