@@ -24,7 +24,9 @@ Options:
 
 Environment:
   GBM_REPO          owner/repo to use instead of ${DEFAULT_REPO}
-  NODE_OPTIONS      passed through; DEP0169 is added for the VS Code CLI`);
+  NODE_OPTIONS      passed through; deprecation warnings are disabled for the
+                    VS Code CLI call (VS Code 1.90 ships Node 20.9, which does
+                    not know --disable-warning)`);
 }
 
 function parseArgs(argv) {
@@ -83,7 +85,7 @@ function codeCommand() {
 }
 
 function childEnv() {
-  const options = [process.env.NODE_OPTIONS, '--disable-warning=DEP0169']
+  const options = [process.env.NODE_OPTIONS, '--no-deprecation']
     .filter(Boolean)
     .join(' ');
   return { ...process.env, NODE_OPTIONS: options };

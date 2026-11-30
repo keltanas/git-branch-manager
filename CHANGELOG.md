@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2 — 2026-11-30
+
+- The GitHub installer now uses `--no-deprecation` instead of
+  `--disable-warning=DEP0169`, so it also works with VS Code 1.90 (Node 20.9).
+
 ## 0.1.1 — 2026-11-30
 
 - Documentation now covers installation and updates through GitHub Releases

@@ -178,8 +178,9 @@ release.
 ## Troubleshooting
 
 - **`DeprecationWarning: url.parse()` while installing.** This comes from the VS
-  Code CLI, not from the extension. The installer suppresses exactly DEP0169;
-  installing through the Extensions view avoids the CLI path altogether.
+  Code CLI, not from the extension. The installer turns Node deprecation
+  warnings off for that one CLI call; installing through the Extensions view
+  avoids the CLI path altogether.
 - **The panel says the built-in Git extension is disabled.** Enable `Git` in the
   Extensions view. Branch Manager uses it for repository discovery.
 - **Operations are disabled in this workspace.** The workspace is untrusted.
