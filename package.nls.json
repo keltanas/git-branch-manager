@@ -1,0 +1,20 @@
+{
+  "displayName": "Git Branch Manager",
+  "description": "Batch git branch operations: update inactive branches, merge the mainline into many branches, build release branches, and manage branches in one panel.",
+  "capabilities.untrustedWorkspaces": "Git hooks execute repository code, so branch operations are disabled in untrusted workspaces.",
+  "command.open": "Open Branch Manager",
+  "command.refresh": "Refresh Branches",
+  "command.fetch": "Fetch Remote",
+  "command.pullCurrent": "Pull Current Branch (Stash Changes)",
+  "command.updateMarked": "Update Marked Branches from Remote",
+  "command.mergeMainline": "Merge Mainline into Marked Branches",
+  "command.buildRelease": "Build Release Branch",
+  "command.deleteMarked": "Delete Marked Branches",
+  "command.showOutput": "Show Output",
+  "config.remote": "Remote used for branch operations.",
+  "config.mainline": "Mainline branch name. Leave empty to resolve <remote>/HEAD, then <remote>/main, then <remote>/master.",
+  "config.autoFetch": "Fetch the remote periodically while the Branch Manager panel is open.",
+  "config.autoFetchIntervalMinutes": "Minutes between automatic fetches.",
+  "config.stopOnFirstError": "Stop a batch operation at the first failed branch instead of continuing with the rest.",
+  "config.releaseBranchPattern": "Glob pattern used to find existing release branches and suggest the next release name."
+}

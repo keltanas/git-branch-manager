@@ -1,0 +1,17 @@
+*.vsix
+.github/**
+scripts/**
+src/**
+test/**
+webview/**
+docs/**
+.vscode/**
+GLOSSARY.md
+esbuild.mjs
+vitest.config.ts
+tsconfig.json
+tsconfig.webview.json
+pnpm-lock.yaml
+.gitignore
+**/*.map
+node_modules/**

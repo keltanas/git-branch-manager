@@ -1,0 +1,193 @@
+{
+  "name": "git-branch-manager",
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "version": "0.1.0",
+  "publisher": "keltanas",
+  "author": "Ke7Tana5",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/keltanas/git-branch-manager.git"
+  },
+  "homepage": "https://github.com/keltanas/git-branch-manager#readme",
+  "bugs": {
+    "url": "https://github.com/keltanas/git-branch-manager/issues"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "git",
+    "branch",
+    "scm",
+    "release"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "%capabilities.untrustedWorkspaces%"
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "gitBranchManager.open",
+        "title": "%command.open%",
+        "category": "Git Branch Manager"
+      },
+      {
+        "command": "gitBranchManager.refresh",
+        "title": "%command.refresh%",
+        "category": "Git Branch Manager"
+      },
+      {
+        "command": "gitBranchManager.fetch",
+        "title": "%command.fetch%",
+        "category": "Git Branch Manager"
+      },
+      {
+        "command": "gitBranchManager.pullCurrent",
+        "title": "%command.pullCurrent%",
+        "category": "Git Branch Manager"
+      },
+      {
+        "command": "gitBranchManager.updateMarked",
+        "title": "%command.updateMarked%",
+        "category": "Git Branch Manager"
+      },
+      {
+        "command": "gitBranchManager.mergeMainline",
+        "title": "%command.mergeMainline%",
+        "category": "Git Branch Manager"
+      },
+      {
+        "command": "gitBranchManager.buildRelease",
+        "title": "%command.buildRelease%",
+        "category": "Git Branch Manager"
+      },
+      {
+        "command": "gitBranchManager.deleteMarked",
+        "title": "%command.deleteMarked%",
+        "category": "Git Branch Manager"
+      },
+      {
+        "command": "gitBranchManager.showOutput",
+        "title": "%command.showOutput%",
+        "category": "Git Branch Manager"
+      }
+    ],
+    "menus": {
+      "scm/title": [
+        {
+          "command": "gitBranchManager.open",
+          "when": "scmProvider == git",
+          "group": "navigation"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "gitBranchManager.open"
+        },
+        {
+          "command": "gitBranchManager.refresh"
+        },
+        {
+          "command": "gitBranchManager.fetch"
+        },
+        {
+          "command": "gitBranchManager.pullCurrent"
+        },
+        {
+          "command": "gitBranchManager.showOutput"
+        },
+        {
+          "command": "gitBranchManager.updateMarked",
+          "when": "gitBranchManager.hasMarked"
+        },
+        {
+          "command": "gitBranchManager.mergeMainline",
+          "when": "gitBranchManager.hasMarked"
+        },
+        {
+          "command": "gitBranchManager.buildRelease",
+          "when": "gitBranchManager.hasMarked"
+        },
+        {
+          "command": "gitBranchManager.deleteMarked",
+          "when": "gitBranchManager.hasMarked"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Git Branch Manager",
+      "properties": {
+        "gitBranchManager.remote": {
+          "type": "string",
+          "default": "origin",
+          "scope": "resource",
+          "description": "%config.remote%"
+        },
+        "gitBranchManager.mainline": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "%config.mainline%"
+        },
+        "gitBranchManager.autoFetch": {
+          "type": "boolean",
+          "default": false,
+          "scope": "resource",
+          "description": "%config.autoFetch%"
+        },
+        "gitBranchManager.autoFetchIntervalMinutes": {
+          "type": "number",
+          "default": 5,
+          "minimum": 1,
+          "scope": "resource",
+          "description": "%config.autoFetchIntervalMinutes%"
+        },
+        "gitBranchManager.stopOnFirstError": {
+          "type": "boolean",
+          "default": false,
+          "scope": "resource",
+          "description": "%config.stopOnFirstError%"
+        },
+        "gitBranchManager.releaseBranchPattern": {
+          "type": "string",
+          "default": "release-v*",
+          "scope": "resource",
+          "description": "%config.releaseBranchPattern%"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.webview.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "ci": "pnpm typecheck && pnpm test && pnpm build",
+    "package": "pnpm build && vsce package --no-dependencies",
+    "install:vsix": "node scripts/install-vsix.mjs",
+    "smoke": "code --extensionDevelopmentPath=."
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/vscode": "1.90.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.7.0",
+    "vitest": "^5.1.2"
+  },
+  "packageManager": "pnpm@10.34.9"
+}

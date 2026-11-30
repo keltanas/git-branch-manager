@@ -1,0 +1,20 @@
+{
+  "displayName": "Git Branch Manager",
+  "description": "Пакетные операции с git-ветками: обновление неактивных веток, подлив mainline в несколько веток, сборка релизных веток и менеджер веток в одной панели.",
+  "capabilities.untrustedWorkspaces": "Git-хуки выполняют код репозитория, поэтому операции с ветками отключены в недоверенных workspace.",
+  "command.open": "Открыть менеджер веток",
+  "command.refresh": "Обновить список веток",
+  "command.fetch": "Сделать fetch",
+  "command.pullCurrent": "Обновить текущую ветку (со стэшем изменений)",
+  "command.updateMarked": "Обновить помеченные ветки из remote",
+  "command.mergeMainline": "Подлить mainline в помеченные ветки",
+  "command.buildRelease": "Собрать релизную ветку",
+  "command.deleteMarked": "Удалить помеченные ветки",
+  "command.showOutput": "Показать вывод",
+  "config.remote": "Remote, используемый для операций с ветками.",
+  "config.mainline": "Имя mainline-ветки. Оставь пустым, чтобы определить <remote>/HEAD, затем <remote>/main, затем <remote>/master.",
+  "config.autoFetch": "Периодически делать fetch, пока открыта панель менеджера веток.",
+  "config.autoFetchIntervalMinutes": "Интервал автоматического fetch в минутах.",
+  "config.stopOnFirstError": "Останавливать пакетную операцию на первой неудачной ветке, а не продолжать с остальными.",
+  "config.releaseBranchPattern": "Glob-шаблон для поиска существующих релизных веток и подсказки следующего имени."
+}
