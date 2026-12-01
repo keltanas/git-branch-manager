@@ -12,6 +12,17 @@
   `scripts/install-from-github.mjs`; development instructions stay under
   Development.
 
+## Versioning
+
+- Follow Semantic Versioning (`MAJOR.MINOR.PATCH`).
+- Bump **MINOR** for a new feature: anything the user could not do before, such
+  as a new tab, action or dialog.
+- Bump **PATCH** for small fixes and polish that add no new capability, such as
+  reordering buttons, correcting a message or fixing a bug.
+- Bump **MAJOR** only for incompatible changes.
+- The git tag must match `package.json` (`vX.Y.Z` for `"X.Y.Z"`); the release
+  workflow rejects a mismatch.
+
 ## Write docs like a person
 
 - Use plain, specific prose. Explain why a behavior exists, not only what it

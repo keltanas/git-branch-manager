@@ -217,6 +217,19 @@ the release workflow: it checks that the tag matches `package.json`, runs the
 same checks, builds the `.vsix`, writes `SHA256SUMS.txt` and creates the GitHub
 release.
 
+## Versioning
+
+Versions follow [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
+
+- **MINOR** for new functionality: something the user could not do before, such
+  as a new tab, action or dialog.
+- **PATCH** for small fixes and polish that add no new capability, such as
+  reordering buttons, correcting a message or fixing a bug.
+- **MAJOR** for incompatible changes. The extension has not needed one yet.
+
+The git tag must match `package.json`: `vX.Y.Z` for `"X.Y.Z"`. The release
+workflow refuses to publish a mismatch.
+
 ## Troubleshooting
 
 - **`DeprecationWarning: url.parse()` while installing.** This comes from the VS
