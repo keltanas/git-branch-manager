@@ -969,10 +969,12 @@ export class ExtensionController implements vscode.Disposable, PanelHost {
       return;
     }
     const dirty = await isDirty(context.git);
-    const missing = names.filter(
-      (name) =>
-        !context.model.branches.find((branch) => branch.name === name)?.hasOrigin,
-    );
+    const missing = context.facts.hasRemote
+      ? names.filter(
+          (name) =>
+            !context.model.branches.find((branch) => branch.name === name)?.hasOrigin,
+        )
+      : [];
     const description: string[] = [
       t('Mainline: {0}', [context.facts.mainline]),
       '',
@@ -984,25 +986,32 @@ export class ExtensionController implements vscode.Disposable, PanelHost {
     if (missing.length > 0) {
       description.push(
         '',
-        t('Branches without an origin counterpart will be created on {0}: {1}', [
+        t('Merge & push will create these branches on {0}: {1}', [
           context.facts.remote,
           missing.join(', '),
         ]),
       );
     }
-    const button = t('Merge & push');
+    const mergeButton = t('Merge');
+    const mergePushButton = t('Merge & push');
+    const buttons = context.facts.hasRemote
+      ? [mergeButton, mergePushButton]
+      : [mergeButton];
     const choice = await vscode.window.showWarningMessage(
       t('Merge mainline into {0} branch(es)?', [names.length]),
       { modal: true, detail: description.join('\n') },
-      button,
+      ...buttons,
     );
-    if (choice !== button) {
+    if (choice !== mergeButton && choice !== mergePushButton) {
       return;
     }
+    const push = choice === mergePushButton;
     await this.runOperation(
-      t('Merge mainline into branches'),
+      push
+        ? t('Merge mainline into branches')
+        : t('Merge mainline into branches (local)'),
       async (ctx, hooks) => ({
-        report: await mergeMainlineInto(ctx.git, names, ctx.facts, hooks),
+        report: await mergeMainlineInto(ctx.git, names, ctx.facts, hooks, { push }),
       }),
       { marksFetch: true },
     );

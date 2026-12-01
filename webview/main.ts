@@ -565,7 +565,7 @@ function renderBranchesTab(): HTMLElement {
       s.mergeMainline,
       () => post({ type: 'mergeMainline', names: markedNames }),
       {
-        disabled: locked || !hasSelection || !repo.mainlineRef || !repo.hasRemote,
+        disabled: locked || !hasSelection || !repo.mainlineRef,
       },
     ),
     button(s.buildRelease, () => openReleaseDialog(), {

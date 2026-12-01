@@ -224,6 +224,7 @@ describe('mergeMainlineInto', () => {
       ['ff', 'work', 'conflict'],
       facts,
       createHooks(),
+      { push: true },
     );
 
     expect(
@@ -265,6 +266,7 @@ describe('mergeMainlineInto', () => {
       ['local-only'],
       facts,
       createHooks(),
+      { push: true },
     );
 
     expect(sandbox.remoteBranchExists('local-only')).toBe(true);
@@ -275,6 +277,83 @@ describe('mergeMainlineInto', () => {
     ).toBe(true);
   });
 
+  it('merges locally without pushing or creating remote branches', async () => {
+    const sandbox = newSandbox('main\n');
+    sandbox.createBranch('work');
+    sandbox.commit('work change', 'work.txt', 'work\n');
+    sandbox.pushCurrent();
+    sandbox.createBranch('local-only', { push: false });
+    sandbox.commit('local work', 'local.txt', 'local\n');
+    sandbox.checkout('main');
+
+    sandbox.commit('mainline change', 'README.md', 'mainline\n');
+    sandbox.pushCurrent();
+
+    const workSha = sandbox.revParse('work');
+    const facts = await factsFor(sandbox.work);
+    const report = await mergeMainlineInto(
+      gitFor(sandbox),
+      ['work', 'local-only'],
+      facts,
+      createHooks(),
+      { push: false },
+    );
+
+    expect(report.items.some((item) => item.step === 'Push')).toBe(false);
+    expect(
+      report.items.some(
+        (item) => item.branch === 'work' && item.step === 'Merge' && item.status === 'ok',
+      ),
+    ).toBe(true);
+    expect(
+      report.items.some(
+        (item) =>
+          item.branch === 'local-only' && item.step === 'Merge' && item.status === 'ok',
+      ),
+    ).toBe(true);
+    expect(
+      sandbox.git(['merge-base', '--is-ancestor', 'origin/main', 'work']).trim(),
+    ).toBe('');
+    expect(sandbox.revParse('origin/work')).toBe(workSha);
+    expect(sandbox.remoteBranchExists('local-only')).toBe(false);
+    expect(
+      sandbox
+        .git(['merge-base', '--is-ancestor', 'refs/heads/main', 'local-only'])
+        .trim(),
+    ).toBe('');
+    expect(sandbox.git(['symbolic-ref', '--short', 'HEAD']).trim()).toBe('main');
+  });
+
+  it('merges locally when no remote is configured', async () => {
+    const sandbox = newSandbox('main\n');
+    sandbox.createBranch('feature');
+    sandbox.commit('feature work', 'feature.txt', 'feature\n');
+    sandbox.checkout('main');
+    sandbox.commit('mainline work', 'README.md', 'mainline\n');
+    sandbox.git(['remote', 'remove', 'origin']);
+
+    const facts = await factsFor(sandbox.work);
+    expect(facts.hasRemote).toBe(false);
+    const report = await mergeMainlineInto(
+      gitFor(sandbox),
+      ['feature'],
+      facts,
+      createHooks(),
+      { push: false },
+    );
+
+    expect(
+      report.items.some(
+        (item) =>
+          item.branch === 'feature' && item.step === 'Merge' && item.status === 'ok',
+      ),
+    ).toBe(true);
+    expect(
+      sandbox.git(['merge-base', '--is-ancestor', 'main', 'feature']).trim(),
+    ).toBe('');
+    expect(sandbox.git(['symbolic-ref', '--short', 'HEAD']).trim()).toBe('main');
+  });
+
   it('skips branches checked out in another worktree', async () => {
     const sandbox = newSandbox();
     sandbox.createBranch('wt');
@@ -283,7 +362,9 @@ describe('mergeMainlineInto', () => {
     sandbox.git(['worktree', 'add', join(sandbox.dir, 'wt-worktree'), 'wt']);
 
     const facts = await factsFor(sandbox.work);
-    const report = await mergeMainlineInto(gitFor(sandbox), ['wt'], facts, createHooks());
+    const report = await mergeMainlineInto(gitFor(sandbox), ['wt'], facts, createHooks(), {
+      push: true,
+    });
     const item = report.items.find((entry) => entry.branch === 'wt');
     expect(item?.status).toBe('skipped');
   });
@@ -292,7 +373,9 @@ describe('mergeMainlineInto', () => {
     const sandbox = newSandbox();
     sandbox.git(['checkout', '--detach', 'HEAD']);
     const facts = await factsFor(sandbox.work);
-    const report = await mergeMainlineInto(gitFor(sandbox), ['main'], facts, createHooks());
+    const report = await mergeMainlineInto(gitFor(sandbox), ['main'], facts, createHooks(), {
+      push: true,
+    });
     expect(report.items.every((item) => item.status === 'failed')).toBe(true);
   });
 });
@@ -531,6 +614,7 @@ describe('additional safety paths', () => {
       ['feature'],
       facts,
       createHooks(),
+      { push: true },
     );
 
     expect(

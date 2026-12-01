@@ -47,6 +47,11 @@ export interface UpdateOutcome {
   diverged: DivergedBranch[];
 }
 
+export interface MergeOptions {
+  /** Push each merged branch after a successful merge. */
+  push: boolean;
+}
+
 export interface ReleaseParams {
   name: string;
   base: string;
@@ -561,6 +566,7 @@ export async function mergeMainlineInto(
   names: string[],
   facts: RepoFacts,
   hooks: OperationHooks,
+  options: MergeOptions,
 ): Promise<OperationReport> {
   const t = hooks.t;
   const report = createReport('merge-mainline');
@@ -578,7 +584,9 @@ export async function mergeMainlineInto(
     }
     return finishReport(report);
   }
-  if (!facts.hasRemote) {
+  // A local merge uses the mainline as it already is; only pushing needs a
+  // remote. Without one, mainlineRef points at the local mainline branch.
+  if (options.push && !facts.hasRemote) {
     for (const name of unique) {
       addItem(
         report,
@@ -594,13 +602,19 @@ export async function mergeMainlineInto(
     return finishReport(report);
   }
 
-  hooks.progress?.(t('Fetching {0}…', [facts.remote]));
-  const fetched = await git.runSafe(['fetch', facts.remote, '--prune'], { timeout: 120000 });
-  if (fetched.exitCode !== 0) {
-    for (const name of unique) {
-      addItem(report, name, t('Fetch'), 'failed', errText(fetched));
+  // Merge & push and Merge both fetch first so the merge starts from the
+  // freshest mainline; only the push step depends on the chosen button.
+  if (facts.hasRemote) {
+    hooks.progress?.(t('Fetching {0}…', [facts.remote]));
+    const fetched = await git.runSafe(['fetch', facts.remote, '--prune'], {
+      timeout: 120000,
+    });
+    if (fetched.exitCode !== 0) {
+      for (const name of unique) {
+        addItem(report, name, t('Fetch'), 'failed', errText(fetched));
+      }
+      return finishReport(report);
     }
-    return finishReport(report);
   }
 
   const original = await currentBranchName(git);
@@ -719,9 +733,11 @@ export async function mergeMainlineInto(
         addItem(report, name, t('Merge'), 'ok', t('Merged {0}', [facts.mainline]));
       }
 
-      const pushed = await pushBranch(git, facts, name, report, hooks);
-      if (!pushed && facts.stopOnFirstError) {
-        stopped = true;
+      if (options.push) {
+        const pushed = await pushBranch(git, facts, name, report, hooks);
+        if (!pushed && facts.stopOnFirstError) {
+          stopped = true;
+        }
       }
     }
   } finally {

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0 — 2026-12-01
+
+- **Merge Mainline** now offers a choice: **Merge** merges the mainline into the
+  marked branches and leaves them local, while **Merge & push** keeps the old
+  behavior. A local merge also works in a repository without a remote.
+
 ## 0.2.0 — 2026-11-30
 
 - Added a **Remote** tab that lists branches existing only on the configured

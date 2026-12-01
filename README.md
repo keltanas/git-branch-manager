@@ -84,9 +84,13 @@ repository code, and running them from a panel is not worth the risk.
   tells you why.
 - **Update several branches in one go.** The current branch is pulled through
   the stash; the other marked branches are fast-forwarded.
-- **Merge the mainline into several branches and push.** Each branch is checked
-  out, merged and pushed. A conflicted branch is aborted and skipped while the
-  rest continue. Pushes are never forced.
+- **Merge the mainline into several branches.** Each branch is checked out and
+  merged. The confirmation offers **Merge**, which keeps the result local, and
+  **Merge & push**, which also pushes. A branch without a remote counterpart
+  stays local with **Merge** and is created there by **Merge & push**. Pushes
+  are never forced, and a conflicted branch is aborted and skipped while the
+  rest continue. Both choices fetch first when a remote is configured;
+  **Merge** works without one.
 - **Browse the remote and create branches locally.** The **Remote** tab lists
   branches that exist on the configured remote but not locally. Search filters
   the list as you type; mark several branches and press **Create local
@@ -130,7 +134,7 @@ still exist only on the remote.
 | Git Branch Manager: Fetch Remote | Runs `git fetch <remote> --prune`. |
 | Git Branch Manager: Pull Current Branch (Stash Changes) | Pull with a transparent stash. |
 | Git Branch Manager: Update Marked Branches from Remote | Batch update; the current branch is pulled. |
-| Git Branch Manager: Merge Mainline into Marked Branches | Merge and push. |
+| Git Branch Manager: Merge Mainline into Marked Branches | Merge locally, or merge and push. |
 | Git Branch Manager: Build Release Branch | Opens the release dialog. |
 | Git Branch Manager: Delete Marked Branches | Opens the delete dialog. |
 | Git Branch Manager: Show Output | Shows the full git command log. |
