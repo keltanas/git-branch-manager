@@ -42,6 +42,9 @@ let keepOnAbort = false;
 let pendingSelection = false;
 let lastRepoId: string | null = null;
 let pendingDialog: 'release' | 'delete' | null = null;
+let pendingMergeDialog:
+  | Extract<ExtToWebview, { type: 'openMergeDialog' }>
+  | null = null;
 let visibleLocalNames: string[] = [];
 let visibleRemoteNames: string[] = [];
 let toastTimer: number | undefined;
@@ -290,6 +293,11 @@ function applyState(next: WebviewState): void {
     } else {
       openDeleteDialog();
     }
+  }
+  if (pendingMergeDialog && repo && !repo.busy && !repo.checkpoint) {
+    const request = pendingMergeDialog;
+    pendingMergeDialog = null;
+    openMergeDialog(request);
   }
 }
 
@@ -1577,6 +1585,48 @@ function openDeleteDialog(): void {
   showModal(s.deleteDialogTitle, content, footer);
 }
 
+function openMergeDialog(
+  request: Extract<ExtToWebview, { type: 'openMergeDialog' }>,
+): void {
+  const s = strings();
+  const content = el('div', { className: 'dialog-content' });
+  content.append(
+    el('div', { className: 'merge-detail', text: request.detail.join('\n') }),
+  );
+
+  const footer = el('div', { className: 'dialog-footer' });
+  const buttons: HTMLButtonElement[] = [];
+  if (request.hasRemote) {
+    buttons.push(
+      button(
+        s.mergeAndPushButton,
+        () => {
+          closeModal();
+          post({
+            type: 'mergeMainlineConfirm',
+            names: request.names,
+            push: true,
+          });
+        },
+        { variant: 'primary' },
+      ),
+    );
+  }
+  buttons.push(
+    button(s.mergeButton, () => {
+      closeModal();
+      post({
+        type: 'mergeMainlineConfirm',
+        names: request.names,
+        push: false,
+      });
+    }),
+    button(s.cancelButton, () => closeModal(), { variant: 'ghost' }),
+  );
+  footer.append(...buttons);
+  showModal(request.title, content, footer);
+}
+
 function showToast(level: 'info' | 'error', message: string): void {
   let toast = document.getElementById('toast');
   if (!toast) {
@@ -1613,6 +1663,13 @@ window.addEventListener('message', (event: MessageEvent) => {
         }
       } else {
         pendingDialog = message.dialog;
+      }
+      break;
+    case 'openMergeDialog':
+      if (state?.repo && !state.repo.busy && !state.repo.checkpoint) {
+        openMergeDialog(message);
+      } else {
+        pendingMergeDialog = message;
       }
       break;
     case 'toast':

@@ -134,6 +134,13 @@ export type ExtToWebview =
   | { type: 'state'; state: WebviewState }
   | { type: 'focusTab'; tab: WebviewTab }
   | { type: 'openDialog'; dialog: 'release' | 'delete' }
+  | {
+      type: 'openMergeDialog';
+      names: string[];
+      title: string;
+      detail: string[];
+      hasRemote: boolean;
+    }
   | { type: 'toast'; level: 'info' | 'error'; message: string };
 
 export type WebviewToExt =
@@ -145,6 +152,7 @@ export type WebviewToExt =
   | { type: 'updateMarked'; names: string[] }
   | { type: 'forceUpdate'; names: string[] }
   | { type: 'mergeMainline'; names: string[] }
+  | { type: 'mergeMainlineConfirm'; names: string[]; push: boolean }
   | {
       type: 'buildRelease';
       name: string;
@@ -197,6 +205,8 @@ export interface UiStrings {
   updateFromOrigin: string;
   pullCurrent: string;
   mergeMainline: string;
+  mergeButton: string;
+  mergeAndPushButton: string;
   buildRelease: string;
   deleteBranches: string;
   colBranch: string;

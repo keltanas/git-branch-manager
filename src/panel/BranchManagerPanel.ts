@@ -19,6 +19,9 @@ export class BranchManagerPanel implements vscode.Disposable {
   private ready = false;
   private pendingTab: WebviewTab | undefined;
   private pendingDialog: 'release' | 'delete' | undefined;
+  private pendingMergeDialog:
+    | Extract<ExtToWebview, { type: 'openMergeDialog' }>
+    | undefined;
 
   static createOrShow(
     context: vscode.ExtensionContext,
@@ -103,6 +106,17 @@ export class BranchManagerPanel implements vscode.Disposable {
     }
   }
 
+  postMergeDialog(
+    request: Omit<Extract<ExtToWebview, { type: 'openMergeDialog' }>, 'type'>,
+  ): void {
+    const message = { type: 'openMergeDialog' as const, ...request };
+    if (this.ready) {
+      this.post(message);
+    } else {
+      this.pendingMergeDialog = message;
+    }
+  }
+
   /**
    * The webview drops messages posted before its script has run. The host calls
    * this on the 'ready' handshake so tab/dialog intents are not lost.
@@ -118,6 +132,11 @@ export class BranchManagerPanel implements vscode.Disposable {
     this.pendingDialog = undefined;
     if (dialog) {
       this.post({ type: 'openDialog', dialog });
+    }
+    const mergeDialog = this.pendingMergeDialog;
+    this.pendingMergeDialog = undefined;
+    if (mergeDialog) {
+      this.post(mergeDialog);
     }
   }
 

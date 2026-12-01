@@ -514,6 +514,12 @@ export class ExtensionController implements vscode.Disposable, PanelHost {
       case 'mergeMainline':
         await this.runMerge(this.stringArray(message.names));
         break;
+      case 'mergeMainlineConfirm':
+        await this.runMergeConfirmed(
+          this.stringArray(message.names),
+          Boolean(message.push),
+        );
+        break;
       case 'buildRelease':
         await this.runRelease({
           name: typeof message.name === 'string' ? message.name : '',
@@ -992,26 +998,21 @@ export class ExtensionController implements vscode.Disposable, PanelHost {
         ]),
       );
     }
-    // Pass the cancel item explicitly so the declared order is
-    // Merge & push, Merge, Cancel instead of VS Code appending its own Cancel.
-    const mergePushButton: vscode.MessageItem = { title: t('Merge & push') };
-    const mergeButton: vscode.MessageItem = { title: t('Merge') };
-    const cancelButton: vscode.MessageItem = {
-      title: t('Cancel'),
-      isCloseAffordance: true,
-    };
-    const buttons = context.facts.hasRemote
-      ? [mergePushButton, mergeButton, cancelButton]
-      : [mergeButton, cancelButton];
-    const choice = await vscode.window.showWarningMessage(
-      t('Merge mainline into {0} branch(es)?', [names.length]),
-      { modal: true, detail: description.join('\n') },
-      ...buttons,
-    );
-    if (!choice || choice.isCloseAffordance) {
+    if (!this.panel) {
+      await this.openPanel('branches');
+    }
+    this.panel?.postMergeDialog({
+      names,
+      title: t('Merge mainline into {0} branch(es)?', [names.length]),
+      detail: description,
+      hasRemote: context.facts.hasRemote,
+    });
+  }
+
+  private async runMergeConfirmed(names: string[], push: boolean): Promise<void> {
+    if (names.length === 0) {
       return;
     }
-    const push = choice === mergePushButton;
     await this.runOperation(
       push
         ? t('Merge mainline into branches')

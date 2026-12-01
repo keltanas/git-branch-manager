@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 — 2026-12-01
+
+- The **Merge Mainline** confirmation now opens in the Branch Manager panel
+  instead of a native VS Code dialog, so its buttons are always **Merge & push**,
+  **Merge**, **Cancel**. VS Code reorders native modal buttons by platform, which
+  made the requested order impossible on Linux and macOS.
+
 ## 0.4.0 — 2026-12-01
 
 - The **Merge Mainline** confirmation declares its buttons as **Merge & push**,

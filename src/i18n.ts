@@ -47,6 +47,8 @@ export function buildUiStrings(): UiStrings {
     updateFromOrigin: t('Update from remote'),
     pullCurrent: t('Pull current'),
     mergeMainline: t('Merge mainline'),
+    mergeButton: t('Merge'),
+    mergeAndPushButton: t('Merge & push'),
     buildRelease: t('Build release'),
     deleteBranches: t('Delete…'),
     colBranch: t('Branch'),

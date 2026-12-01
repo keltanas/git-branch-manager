@@ -85,12 +85,12 @@ repository code, and running them from a panel is not worth the risk.
 - **Update several branches in one go.** The current branch is pulled through
   the stash; the other marked branches are fast-forwarded.
 - **Merge the mainline into several branches.** Each branch is checked out and
-  merged. The confirmation offers **Merge**, which keeps the result local, and
-  **Merge & push**, which also pushes. A branch without a remote counterpart
-  stays local with **Merge** and is created there by **Merge & push**. Pushes
-  are never forced, and a conflicted branch is aborted and skipped while the
-  rest continue. Both choices fetch first when a remote is configured;
-  **Merge** works without one.
+  merged. The confirmation opens in the panel with **Merge & push**, **Merge**
+  and **Cancel** in that order. **Merge** keeps the result local, **Merge &
+  push** also pushes. A branch without a remote counterpart stays local with
+  **Merge** and is created there by **Merge & push**. Pushes are never forced,
+  and a conflicted branch is aborted and skipped while the rest continue. Both
+  choices fetch first when a remote is configured; **Merge** works without one.
 - **Browse the remote and create branches locally.** The **Remote** tab lists
   branches that exist on the configured remote but not locally. Search filters
   the list as you type; mark several branches and press **Create local
