@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 — 2026-12-01
+
+- The **Merge Mainline** confirmation declares its buttons as **Merge & push**,
+  **Merge**, **Cancel**. Cancel is now passed explicitly, so VS Code does not
+  append a second one.
+
 ## 0.3.0 — 2026-12-01
 
 - **Merge Mainline** now offers a choice: **Merge** merges the mainline into the

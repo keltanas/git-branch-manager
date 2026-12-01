@@ -992,17 +992,23 @@ export class ExtensionController implements vscode.Disposable, PanelHost {
         ]),
       );
     }
-    const mergeButton = t('Merge');
-    const mergePushButton = t('Merge & push');
+    // Pass the cancel item explicitly so the declared order is
+    // Merge & push, Merge, Cancel instead of VS Code appending its own Cancel.
+    const mergePushButton: vscode.MessageItem = { title: t('Merge & push') };
+    const mergeButton: vscode.MessageItem = { title: t('Merge') };
+    const cancelButton: vscode.MessageItem = {
+      title: t('Cancel'),
+      isCloseAffordance: true,
+    };
     const buttons = context.facts.hasRemote
-      ? [mergeButton, mergePushButton]
-      : [mergeButton];
+      ? [mergePushButton, mergeButton, cancelButton]
+      : [mergeButton, cancelButton];
     const choice = await vscode.window.showWarningMessage(
       t('Merge mainline into {0} branch(es)?', [names.length]),
       { modal: true, detail: description.join('\n') },
       ...buttons,
     );
-    if (choice !== mergeButton && choice !== mergePushButton) {
+    if (!choice || choice.isCloseAffordance) {
       return;
     }
     const push = choice === mergePushButton;

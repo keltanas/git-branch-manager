@@ -2,7 +2,7 @@
   "name": "git-branch-manager",
   "displayName": "%displayName%",
   "description": "%description%",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "publisher": "keltanas",
   "author": "Ke7Tana5",
   "license": "MIT",
