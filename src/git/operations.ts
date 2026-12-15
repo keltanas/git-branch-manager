@@ -186,26 +186,13 @@ async function localCommitSubjects(
     .filter(Boolean);
 }
 
-async function restoreItems(
+async function restoreStashItems(
   git: GitClient,
   branch: string,
   stash: StashInfo,
   hooks: OperationHooks,
 ): Promise<ReportItem[]> {
   const t = hooks.t;
-  if (stash.branch) {
-    const current = await currentBranchName(git);
-    if (current !== stash.branch) {
-      return [
-        {
-          branch: stash.branch,
-          step: t('Restore stash'),
-          status: 'skipped',
-          message: t('Stash kept: switch back to {0} to restore it', [stash.branch]),
-        },
-      ];
-    }
-  }
   const restored = await restoreStash(git, stash.sha);
   if (restored.missing) {
     await hooks.onStash?.(null);
@@ -242,6 +229,29 @@ async function restoreItems(
     ];
   }
   return [{ branch, step: t('Restore stash'), status: 'failed', message }];
+}
+
+async function restoreItems(
+  git: GitClient,
+  branch: string,
+  stash: StashInfo,
+  hooks: OperationHooks,
+): Promise<ReportItem[]> {
+  const t = hooks.t;
+  if (stash.branch) {
+    const current = await currentBranchName(git);
+    if (current !== stash.branch) {
+      return [
+        {
+          branch: stash.branch,
+          step: t('Restore stash'),
+          status: 'skipped',
+          message: t('Stash kept: switch back to {0} to restore it', [stash.branch]),
+        },
+      ];
+    }
+  }
+  return restoreStashItems(git, branch, stash, hooks);
 }
 
 async function pullCurrentInternal(
@@ -1752,54 +1762,130 @@ export async function createLocalBranches(
   return finishReport(report);
 }
 
-export interface OriginCheckoutResult {
-  ok: boolean;
-  created: boolean;
-  error?: string;
-}
-
-export async function checkoutOriginBranch(
+export async function checkoutBranch(
   git: GitClient,
   name: string,
   facts: RepoFacts,
   hooks: OperationHooks,
-): Promise<OriginCheckoutResult> {
+): Promise<OperationReport> {
   const t = hooks.t;
+  const report = createReport('checkout');
   if (!name) {
-    return { ok: false, created: false, error: t('Invalid branch name') };
+    addItem(report, '', t('Checkout'), 'failed', t('Invalid branch name'));
+    return finishReport(report);
   }
-  if (!facts.hasRemote) {
-    return {
-      ok: false,
-      created: false,
-      error: t('Remote {0} is not configured', [facts.remote]),
-    };
+
+  const localRef = `refs/heads/${name}`;
+  const localExists = await refExists(git, localRef);
+  if (!localExists) {
+    if (!facts.hasRemote) {
+      addItem(
+        report,
+        name,
+        t('Checkout'),
+        'failed',
+        t('Remote {0} is not configured', [facts.remote]),
+      );
+      return finishReport(report);
+    }
+    if (!(await refExists(git, remoteRef(facts, name)))) {
+      addItem(
+        report,
+        name,
+        t('Checkout'),
+        'failed',
+        t('Branch {0} has no {1} counterpart', [name, facts.remote]),
+      );
+      return finishReport(report);
+    }
+  } else {
+    const current = await currentBranchName(git);
+    if (current === name) {
+      addItem(report, name, t('Checkout'), 'up-to-date', t('Already on {0}', [name]));
+      return finishReport(report);
+    }
+    const owner = (await worktreeOwners(git)).get(name);
+    if (owner && !samePath(owner, git.root)) {
+      addItem(
+        report,
+        name,
+        t('Checkout'),
+        'failed',
+        t('Branch {0} is checked out in another worktree', [name]),
+      );
+      return finishReport(report);
+    }
   }
 
   let created = false;
-  if (!(await refExists(git, `refs/heads/${name}`))) {
-    const remote = remoteRef(facts, name);
-    if (!(await refExists(git, remote))) {
-      return {
-        ok: false,
-        created: false,
-        error: t('Branch {0} has no {1} counterpart', [name, facts.remote]),
-      };
-    }
+  if (!localExists) {
     hooks.progress?.(t('Creating {0} locally…', [name]));
-    const result = await git.runSafe(['branch', '--track', name, remote]);
+    const result = await git.runSafe(['branch', '--track', name, remoteRef(facts, name)]);
     if (result.exitCode !== 0) {
-      return { ok: false, created: false, error: errText(result) };
+      addItem(
+        report,
+        name,
+        t('Checkout'),
+        'failed',
+        t('Could not create {0}: {1}', [name, errText(result)]),
+      );
+      return finishReport(report);
     }
     created = true;
+  }
+
+  let stash: StashInfo | null = null;
+  try {
+    stash = await createTransparentStash(git, 'checkout');
+    if (stash) {
+      await hooks.onStash?.(stash);
+      addItem(
+        report,
+        stash.branch ?? name,
+        t('Stash'),
+        'ok',
+        t('Changes stashed temporarily'),
+      );
+    }
+  } catch (error) {
+    addItem(report, name, t('Checkout'), 'failed', errorMessage(error));
+    return finishReport(report);
   }
 
   hooks.progress?.(t('Checking out {0}…', [name]));
   const checkedOut = await git.runSafe(['checkout', name]);
   if (checkedOut.exitCode !== 0) {
-    return { ok: false, created, error: errText(checkedOut) };
+    addItem(
+      report,
+      name,
+      t('Checkout'),
+      'failed',
+      t('Could not check out {0}: {1}', [name, errText(checkedOut)]),
+    );
+    if (stash) {
+      // The checkout failed, so the stash goes back to the branch it came from.
+      report.items.push(
+        ...(await restoreItems(git, stash.branch ?? name, stash, hooks)),
+      );
+    }
+    return finishReport(report);
   }
-  return { ok: true, created };
+
+  addItem(
+    report,
+    name,
+    t('Checkout'),
+    'ok',
+    created
+      ? t('Created {0} and switched to it', [name])
+      : t('Switched to {0}', [name]),
+  );
+  if (stash) {
+    // Unlike the batch operations, check out carries the user's work to the
+    // destination branch instead of restoring it on the branch it left.
+    report.items.push(...(await restoreStashItems(git, name, stash, hooks)));
+  }
+  return finishReport(report);
 }
 
 export async function fetchRemote(

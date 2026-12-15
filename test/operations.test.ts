@@ -1,10 +1,10 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   abortRelease,
   analyzeDivergedBranches,
-  checkoutOriginBranch,
+  checkoutBranch,
   createLocalBranches,
   deleteBranches,
   forceUpdateBranches,
@@ -859,7 +859,7 @@ describe('createLocalBranches', () => {
   });
 });
 
-describe('checkoutOriginBranch', () => {
+describe('checkoutBranch', () => {
   it('creates the tracking branch and switches to it', async () => {
     const sandbox = newSandbox();
     const peer = sandbox.clonePeer();
@@ -869,18 +869,26 @@ describe('checkoutOriginBranch', () => {
     sandbox.fetch();
 
     const facts = await factsFor(sandbox.work);
-    const result = await checkoutOriginBranch(
+    const report = await checkoutBranch(
       gitFor(sandbox),
       'feature/one',
       facts,
       createHooks(),
     );
 
-    expect(result).toEqual({ ok: true, created: true });
     expect(sandbox.branchExists('feature/one')).toBe(true);
     expect(sandbox.git(['symbolic-ref', '--short', 'HEAD']).trim()).toBe(
       'feature/one',
     );
+    expect(report.kind).toBe('checkout');
+    expect(
+      report.items.some(
+        (item) =>
+          item.step === 'Checkout' &&
+          item.status === 'ok' &&
+          item.message === 'Created feature/one and switched to it',
+      ),
+    ).toBe(true);
   });
 
   it('switches to an existing local branch without creating it', async () => {
@@ -889,31 +897,193 @@ describe('checkoutOriginBranch', () => {
     sandbox.checkout('main');
 
     const facts = await factsFor(sandbox.work);
-    const result = await checkoutOriginBranch(
+    const report = await checkoutBranch(
       gitFor(sandbox),
       'local-only',
       facts,
       createHooks(),
     );
 
-    expect(result).toEqual({ ok: true, created: false });
     expect(sandbox.git(['symbolic-ref', '--short', 'HEAD']).trim()).toBe(
       'local-only',
     );
+    expect(
+      report.items.some(
+        (item) =>
+          item.step === 'Checkout' &&
+          item.status === 'ok' &&
+          item.message === 'Switched to local-only',
+      ),
+    ).toBe(true);
   });
 
   it('reports a missing counterpart without touching the working tree', async () => {
     const sandbox = newSandbox();
     const facts = await factsFor(sandbox.work);
-    const result = await checkoutOriginBranch(
+    const report = await checkoutBranch(
       gitFor(sandbox),
       'missing',
       facts,
       createHooks(),
     );
 
-    expect(result.ok).toBe(false);
-    expect(result.created).toBe(false);
+    expect(
+      report.items.some(
+        (item) =>
+          item.step === 'Checkout' &&
+          item.status === 'failed' &&
+          item.message === 'Branch missing has no origin counterpart',
+      ),
+    ).toBe(true);
     expect(sandbox.git(['symbolic-ref', '--short', 'HEAD']).trim()).toBe('main');
+  });
+
+  it('restores changes on a remote-only branch it creates and switches to', async () => {
+    const sandbox = newSandbox();
+    const peer = sandbox.clonePeer();
+    sandbox.createBranch('feature/remote', { cwd: peer });
+    sandbox.fetch();
+    sandbox.write('README.md', 'dirty\n');
+
+    const facts = await factsFor(sandbox.work);
+    const report = await checkoutBranch(
+      gitFor(sandbox),
+      'feature/remote',
+      facts,
+      createHooks(),
+    );
+
+    expect(sandbox.branchExists('feature/remote')).toBe(true);
+    expect(sandbox.git(['symbolic-ref', '--short', 'HEAD']).trim()).toBe(
+      'feature/remote',
+    );
+    expect(read(sandbox, 'README.md')).toBe('dirty\n');
+    expect(sandbox.stashCount()).toBe(0);
+    expect(
+      report.items.some(
+        (item) => item.step === 'Checkout' && item.status === 'ok',
+      ),
+    ).toBe(true);
+  });
+
+  it('stashes uncommitted and untracked changes and restores them on the target branch', async () => {
+    const sandbox = newSandbox();
+    sandbox.createBranch('feature');
+    sandbox.checkout('main');
+    sandbox.write('README.md', 'dirty\n');
+    sandbox.write('new-file.txt', 'untracked\n');
+
+    const facts = await factsFor(sandbox.work);
+    const hooks = createHooks();
+    const report = await checkoutBranch(gitFor(sandbox), 'feature', facts, hooks);
+
+    expect(sandbox.git(['symbolic-ref', '--short', 'HEAD']).trim()).toBe('feature');
+    expect(read(sandbox, 'README.md')).toBe('dirty\n');
+    expect(read(sandbox, 'new-file.txt')).toBe('untracked\n');
+    expect(sandbox.stashCount()).toBe(0);
+    expect(
+      report.items.some(
+        (item) => item.step === 'Restore stash' && item.status === 'ok',
+      ),
+    ).toBe(true);
+    expect(hooks.stashEvents).toHaveLength(2);
+    expect(hooks.stashEvents[0]?.branch).toBe('main');
+    expect(hooks.stashEvents[1]).toBeNull();
+  });
+
+  it('restores the stash on the original branch when checkout fails', async () => {
+    const sandbox = newSandbox();
+    const tree = sandbox.revParse('HEAD^{tree}');
+    writeFileSync(join(sandbox.work, '.git', 'refs', 'heads', 'broken'), `${tree}\n`);
+    sandbox.write('README.md', 'dirty\n');
+    sandbox.write('new-file.txt', 'untracked\n');
+
+    const facts = await factsFor(sandbox.work);
+    const hooks = createHooks();
+    const report = await checkoutBranch(gitFor(sandbox), 'broken', facts, hooks);
+
+    expect(sandbox.git(['symbolic-ref', '--short', 'HEAD']).trim()).toBe('main');
+    expect(read(sandbox, 'README.md')).toBe('dirty\n');
+    expect(read(sandbox, 'new-file.txt')).toBe('untracked\n');
+    expect(sandbox.stashCount()).toBe(0);
+    expect(
+      report.items.some(
+        (item) => item.step === 'Checkout' && item.status === 'failed',
+      ),
+    ).toBe(true);
+    expect(
+      report.items.some(
+        (item) => item.step === 'Restore stash' && item.status === 'ok',
+      ),
+    ).toBe(true);
+    expect(hooks.stashEvents).toHaveLength(2);
+    expect(hooks.stashEvents[1]).toBeNull();
+  });
+
+  it('keeps the stash when restoring it conflicts on the target branch', async () => {
+    const sandbox = newSandbox();
+    sandbox.createBranch('feature', { push: false });
+    sandbox.checkout('feature');
+    sandbox.commit('feature change', 'README.md', 'feature\n');
+    sandbox.checkout('main');
+    sandbox.write('README.md', 'dirty\n');
+
+    const facts = await factsFor(sandbox.work);
+    const hooks = createHooks();
+    const report = await checkoutBranch(gitFor(sandbox), 'feature', facts, hooks);
+
+    expect(sandbox.git(['symbolic-ref', '--short', 'HEAD']).trim()).toBe('feature');
+    expect(sandbox.stashCount()).toBe(1);
+    expect(hooks.stashEvents).toHaveLength(1);
+    const restore = report.items.find((item) => item.step === 'Restore stash');
+    expect(restore?.status).toBe('conflict');
+    expect(restore?.details).toEqual(['README.md']);
+    expect(read(sandbox, 'README.md')).toContain('<<<<<<<');
+  });
+
+  it('reports the current branch without taking a stash', async () => {
+    const sandbox = newSandbox();
+    sandbox.write('README.md', 'dirty\n');
+
+    const facts = await factsFor(sandbox.work);
+    const hooks = createHooks();
+    const report = await checkoutBranch(gitFor(sandbox), 'main', facts, hooks);
+
+    expect(
+      report.items.some(
+        (item) =>
+          item.step === 'Checkout' &&
+          item.status === 'up-to-date' &&
+          item.message === 'Already on main',
+      ),
+    ).toBe(true);
+    expect(hooks.stashEvents).toHaveLength(0);
+    expect(sandbox.stashCount()).toBe(0);
+    expect(read(sandbox, 'README.md')).toBe('dirty\n');
+  });
+
+  it('reports a branch checked out in another worktree without touching the working tree', async () => {
+    const sandbox = newSandbox();
+    sandbox.createBranch('busy', { push: false });
+    sandbox.checkout('main');
+    sandbox.git(['worktree', 'add', join(sandbox.dir, 'other-worktree'), 'busy']);
+    sandbox.write('README.md', 'dirty\n');
+
+    const facts = await factsFor(sandbox.work);
+    const hooks = createHooks();
+    const report = await checkoutBranch(gitFor(sandbox), 'busy', facts, hooks);
+
+    expect(
+      report.items.some(
+        (item) =>
+          item.step === 'Checkout' &&
+          item.status === 'failed' &&
+          item.message === 'Branch busy is checked out in another worktree',
+      ),
+    ).toBe(true);
+    expect(sandbox.git(['symbolic-ref', '--short', 'HEAD']).trim()).toBe('main');
+    expect(hooks.stashEvents).toHaveLength(0);
+    expect(sandbox.stashCount()).toBe(0);
+    expect(read(sandbox, 'README.md')).toBe('dirty\n');
   });
 });

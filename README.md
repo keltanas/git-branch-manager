@@ -82,6 +82,11 @@ repository code, and running them from a panel is not worth the risk.
   from your repository config, and the stash is restored on the branch it came
   from. If the pull stops on conflicts, the stash stays in place and the report
   tells you why.
+- **Switch to a branch without losing local changes.** Mark exactly one branch
+  and press **Check out**. Uncommitted and untracked changes go into a
+  transparent stash and come back on the branch you switched to. If more than
+  one branch is marked, the button is disabled and the panel warns that only one
+  branch can be checked out.
 - **Update several branches in one go.** The current branch is pulled through
   the stash; the other marked branches are fast-forwarded.
 - **Merge the mainline into several branches.** Each branch is checked out and
@@ -96,7 +101,7 @@ repository code, and running them from a panel is not worth the risk.
   the list as you type; mark several branches and press **Create local
   branches** to create local tracking branches in one run, without switching
   the working tree. A row-level **Check out** creates the branch and switches
-  to it.
+  to it, carrying local changes through the same transparent stash.
 - **Build a release branch.** Choose a name (the next `release-vX.Y.Z` is
   suggested), a base and an ordered list of branches. Merges use `--no-ff`.
   A conflict pauses the build: resolve it and continue, or abort and return to
@@ -112,18 +117,20 @@ Open the panel from the Command Palette (**Git Branch Manager: Open Branch
 Manager**) or with the Branch Manager button in the Source Control title bar.
 
 1. Mark branches with the checkboxes.
-2. Use the toolbar: **Update from remote**, **Merge mainline**, **Build
-   release**, **Delete…**. **Pull current** works without a selection.
+2. Use the toolbar: **Check out** (exactly one marked branch), **Update from
+   remote**, **Merge mainline**, **Build release**, **Delete…**. **Pull
+   current** works without a selection. If more than one branch is marked,
+   **Check out** stays disabled and a warning explains why.
 3. The **Report** tab shows the outcome for each branch, including the git error
    for failed steps. The same log is in the **Git Branch Manager** output
    channel.
 
 The **Remote** tab lists branches that do not exist locally. Mark several and
 press **Create local branches**; the working tree stays on its current branch.
-The row-level **Check out** also switches to that branch. The selection is
-shared with the local table, so branches created this way stay marked and are
-ready for **Build release**. A release dialog warns when some marked branches
-still exist only on the remote.
+The row-level **Check out** also switches to that branch, with the same
+transparent stash. The selection is shared with the local table, so branches
+created this way stay marked and are ready for **Build release**. A release
+dialog warns when some marked branches still exist only on the remote.
 
 ## Commands
 
@@ -158,16 +165,16 @@ per folder.
 ## How it treats your work
 
 - One transparent stash per operation (`stash push --include-untracked`),
-  restored on the branch where it was taken. If that branch cannot be checked
-  out, the stash and its marker stay put and the report explains it.
+  restored on the branch where it was taken. **Check out** restores it on the
+  branch switched to instead. If restoration cannot happen, the stash and its
+  marker stay put and the report explains it.
 - The marker is stored in workspace state. After a VS Code restart the extension
   offers to restore it when you are back on the original branch.
 - Inactive branches are updated fast-forward only. A diverged branch is never
   rewritten silently.
 - Creating local branches from the **Remote** tab never switches the working
-  tree. The row-level **Check out** does switch; if local changes block it, the
-  checkout fails, the working tree stays untouched, and the local branch it just
-  created stays in place.
+  tree. The row-level **Check out** does switch and uses the same transparent
+  stash.
 - Pushes are never forced. A rejected push is reported and the run continues,
   unless `stopOnFirstError` is on.
 - The current branch and the mainline cannot be deleted. Branches checked out in
@@ -188,8 +195,10 @@ per folder.
   a temporary checkout.
 - **Create local branches** cannot check out several branches at once: one
   working tree has one current branch. It creates the branches and leaves the
-  current branch alone. **Check out** handles one branch and does not stash
-  local changes; a blocked checkout is reported instead.
+  current branch alone. **Check out** handles exactly one branch; with several
+  marked the button stays disabled and the panel asks to mark one. If restoring
+  the stash on the target branch conflicts, the conflicts stay in the working
+  tree, the stash entry and its marker remain, and the report explains it.
 - Batch operations are sequential and use one working tree; worktrees are not
   used to parallelise branch updates.
 - Cancellation is honoured between git steps. The running git command is not

@@ -12,7 +12,7 @@ import {
 import {
   analyzeDivergedBranches,
   abortRelease,
-  checkoutOriginBranch,
+  checkoutBranch,
   createLocalBranches,
   deleteBranches,
   DivergedBranch,
@@ -535,8 +535,8 @@ export class ExtensionController implements vscode.Disposable, PanelHost {
           deleteRemote: Boolean(message.deleteRemote),
         });
         break;
-      case 'checkoutRemote':
-        await this.runCheckoutRemote(
+      case 'checkout':
+        await this.runCheckout(
           typeof message.name === 'string' ? message.name : '',
         );
         break;
@@ -1155,43 +1155,16 @@ export class ExtensionController implements vscode.Disposable, PanelHost {
     }
   }
 
-  private async runCheckoutRemote(name: string): Promise<void> {
+  private async runCheckout(name: string): Promise<void> {
     if (!name) {
       return;
     }
-    if (!this.claimBusy(t('Check out'))) {
-      return;
-    }
-    try {
-      const context = await this.currentContext();
-      if (!context) {
-        return;
-      }
-      if (this.guardCheckpoint(context.root)) {
-        return;
-      }
-      const result = await checkoutOriginBranch(
-        context.git,
-        name,
-        context.facts,
-        { t: (message, args) => t(message, args) },
-      );
-      if (!result.ok) {
-        this.showError(
-          t('Could not check out {0}: {1}', [name, result.error ?? '']),
-        );
-        return;
-      }
-      void vscode.window.showInformationMessage(
-        result.created
-          ? t('Created {0} and switched to it', [name])
-          : t('Switched to {0}', [name]),
-      );
-    } finally {
-      this.busyLabel = null;
-      await this.refresh();
-      this.restartAutoFetch();
-    }
+    await this.runOperation(
+      t('Check out'),
+      async (context, hooks) => ({
+        report: await checkoutBranch(context.git, name, context.facts, hooks),
+      }),
+    );
   }
 
   private async runDeleteRemoteOnly(name: string): Promise<void> {

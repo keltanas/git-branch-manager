@@ -15,6 +15,7 @@ export type ReportKind =
   | 'release'
   | 'delete'
   | 'create-local'
+  | 'checkout'
   | 'fetch'
   | 'misc';
 
@@ -161,7 +162,7 @@ export type WebviewToExt =
       push: boolean;
     }
   | { type: 'deleteBranches'; names: string[]; force: boolean; deleteRemote: boolean }
-  | { type: 'checkoutRemote'; name: string }
+  | { type: 'checkout'; name: string }
   | { type: 'createLocalMarked'; names: string[] }
   | { type: 'deleteRemoteOnly'; name: string }
   | { type: 'selection'; names: string[] }
@@ -198,7 +199,8 @@ export interface UiStrings {
   remoteEmptyTemplate: string;
   remoteEmptyNoRemote: string;
   createLocalMarked: string;
-  checkoutRemoteButton: string;
+  checkoutButton: string;
+  checkoutSelectionWarning: string;
   markedCountTemplate: string;
   selectAll: string;
   clearSelection: string;

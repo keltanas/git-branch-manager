@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.0 — 2026-12-15
+
+- Added a **Check out** button to the **Branches** toolbar: it switches to the
+  one marked local branch. With more than one branch marked the button is
+  disabled and the panel shows a warning that only one branch can be checked
+  out.
+- **Check out** now takes a transparent stash before switching and restores it
+  on the branch switched to instead of failing on a dirty working tree. The
+  row-level **Check out** on the **Remote** tab uses the same path.
+
 ## 0.5.0 — 2026-12-01
 
 - The **Merge Mainline** confirmation now opens in the Branch Manager panel

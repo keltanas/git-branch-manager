@@ -33,7 +33,7 @@ Creating a local tracking branch for an **Origin-only branch** without switching
 _Avoid_: checkout, pull, fetch branch
 
 **Check out**:
-Switching the working tree to an **Origin-only branch**, creating its local tracking branch first when there is none; only one branch is checked out at a time, because the working tree has one **Current branch**.
+Switching the working tree to one marked local branch, or to an **Origin-only branch** with its local tracking branch created first when there is none; only one branch is checked out at a time, because the working tree has one **Current branch**. Local changes travel through a **Transparent stash** and are restored on the branch switched to.
 _Avoid_: switch branch, get branch
 
 **Upstream**:
@@ -53,7 +53,7 @@ Integrating the **Origin counterpart** into the **Current branch** using the use
 _Avoid_: update, sync
 
 **Transparent stash**:
-A single automatic `stash -u` taken before an operation and restored in `finally` on the branch that produced it, announced to the user.
+A single automatic `stash -u` taken before an operation and restored when it finishes, announced to the user: on the branch that produced it, except **Check out**, which restores it on the branch switched to.
 _Avoid_: auto-stash, hidden stash
 
 **Dirty tree**:

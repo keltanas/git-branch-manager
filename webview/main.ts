@@ -563,6 +563,13 @@ function renderBranchesTab(): HTMLElement {
       disabled: locked || !repo.currentBranch,
     }),
     button(
+      s.checkoutButton,
+      () => post({ type: 'checkout', name: markedNames[0] ?? '' }),
+      {
+        disabled: locked || markedNames.length !== 1,
+      },
+    ),
+    button(
       s.updateFromOrigin,
       () => post({ type: 'updateMarked', names: markedNames }),
       {
@@ -599,6 +606,14 @@ function renderBranchesTab(): HTMLElement {
     );
   }
   wrap.append(toolbar);
+  if (markedNames.length > 1) {
+    wrap.append(
+      el('div', {
+        className: 'selection-warning',
+        text: s.checkoutSelectionWarning,
+      }),
+    );
+  }
 
   const filters = el('div', { className: 'filters' });
   const search = el('input', {
@@ -1083,8 +1098,8 @@ function renderRemoteRow(branch: OriginOnlyBranchInfo): HTMLTableRowElement {
   const locked = Boolean(repo?.busy) || Boolean(repo?.checkpoint);
   actions.append(
     button(
-      s.checkoutRemoteButton,
-      () => post({ type: 'checkoutRemote', name: branch.name }),
+      s.checkoutButton,
+      () => post({ type: 'checkout', name: branch.name }),
       { variant: 'ghost', small: true, disabled: locked },
     ),
     button(
