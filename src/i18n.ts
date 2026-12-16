@@ -41,7 +41,6 @@ export function buildUiStrings(): UiStrings {
     ),
     createLocalMarked: t('Create local branches'),
     checkoutButton: t('Check out'),
-    checkoutSelectionWarning: t('Mark exactly one branch to check out.'),
     markedCountTemplate: t('{0} marked'),
     selectAll: t('Select all'),
     clearSelection: t('Clear selection'),

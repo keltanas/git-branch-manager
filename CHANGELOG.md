@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.1 — 2026-12-17
+
+- Added **Update** and **Check out** buttons to every row of the **Branches**
+  table. **Update** runs the same update as the toolbar action for that branch:
+  the current branch is pulled through the transparent stash, an inactive one is
+  fast-forwarded. **Check out** switches to the branch with the same transparent
+  stash.
+- Removed the toolbar **Check out** button and the warning about marking more
+  than one branch; checking out is a per-row action now.
+- Clicking a branch name in the local or remote table toggles its checkbox.
+
 ## 0.6.0 — 2026-12-15
 
 - Added a **Check out** button to the **Branches** toolbar: it switches to the

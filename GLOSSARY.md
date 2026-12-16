@@ -33,7 +33,7 @@ Creating a local tracking branch for an **Origin-only branch** without switching
 _Avoid_: checkout, pull, fetch branch
 
 **Check out**:
-Switching the working tree to one marked local branch, or to an **Origin-only branch** with its local tracking branch created first when there is none; only one branch is checked out at a time, because the working tree has one **Current branch**. Local changes travel through a **Transparent stash** and are restored on the branch switched to.
+Switching the working tree to a local branch from its row in the **Branch Manager**, or to an **Origin-only branch** from its row in the **Remote view** with its local tracking branch created first when there is none; only one branch is checked out at a time, because the working tree has one **Current branch**. Local changes travel through a **Transparent stash** and are restored on the branch switched to.
 _Avoid_: switch branch, get branch
 
 **Upstream**:
@@ -45,7 +45,7 @@ Updating remote-tracking refs only; it never changes local branches.
 _Avoid_: sync, refresh
 
 **Update**:
-Fast-forwarding an **Inactive branch** to its **Origin counterpart** without checkout.
+Fast-forwarding an **Inactive branch** to its **Origin counterpart** without checkout; the **Current branch** is updated with **Pull** through a **Transparent stash**.
 _Avoid_: pull, sync
 
 **Pull**:

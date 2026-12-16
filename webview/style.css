@@ -247,18 +247,6 @@ body {
   padding: 10px 14px 6px;
 }
 
-.selection-warning {
-  margin: 0 14px 8px;
-  padding: 5px 8px;
-  border: 1px solid var(--vscode-inputValidation-warningBorder, transparent);
-  border-left: 3px solid var(--vscode-editorWarning-foreground, var(--vscode-gitDecoration-modifiedResourceForeground, #d29922));
-  border-radius: 3px;
-  background: var(--vscode-inputValidation-warningBackground, transparent);
-  color: var(--vscode-foreground);
-  font-size: 12px;
-  line-height: 1.4;
-}
-
 .filters {
   display: flex;
   align-items: center;
@@ -460,6 +448,10 @@ table.branches {
 
 .sort-arrow {
   font-size: 10px;
+}
+
+.branch-cell {
+  cursor: pointer;
 }
 
 .branch-name {

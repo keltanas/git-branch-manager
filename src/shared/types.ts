@@ -200,7 +200,6 @@ export interface UiStrings {
   remoteEmptyNoRemote: string;
   createLocalMarked: string;
   checkoutButton: string;
-  checkoutSelectionWarning: string;
   markedCountTemplate: string;
   selectAll: string;
   clearSelection: string;

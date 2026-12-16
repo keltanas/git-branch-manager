@@ -73,20 +73,20 @@ repository code, and running them from a panel is not worth the risk.
 
 ## What it does
 
-- **Update a branch you are not on.** The branch is fast-forwarded to its remote
-  counterpart without checkout. If it has diverged, the report says so and
-  leaves it alone; force update is a separate confirmation that lists the commit
-  subjects you would lose.
+- **Update a branch from the list.** The **Update** button on a local branch row
+  runs the update for that branch: an inactive branch is fast-forwarded to its
+  remote counterpart without checkout, while the current branch is pulled
+  through the transparent stash. If a branch has diverged, the report says so
+  and leaves it alone; force update is a separate confirmation that lists the
+  commit subjects you would lose.
 - **Pull the current branch without cleaning up first.** Local changes,
   including untracked files, go into a stash. `git pull` runs with the strategy
   from your repository config, and the stash is restored on the branch it came
   from. If the pull stops on conflicts, the stash stays in place and the report
   tells you why.
-- **Switch to a branch without losing local changes.** Mark exactly one branch
-  and press **Check out**. Uncommitted and untracked changes go into a
-  transparent stash and come back on the branch you switched to. If more than
-  one branch is marked, the button is disabled and the panel warns that only one
-  branch can be checked out.
+- **Switch to a branch without losing local changes.** Press **Check out** on a
+  local branch row. Uncommitted and untracked changes go into a transparent
+  stash and come back on the branch you switched to.
 - **Update several branches in one go.** The current branch is pulled through
   the stash; the other marked branches are fast-forwarded.
 - **Merge the mainline into several branches.** Each branch is checked out and
@@ -116,11 +116,11 @@ repository code, and running them from a panel is not worth the risk.
 Open the panel from the Command Palette (**Git Branch Manager: Open Branch
 Manager**) or with the Branch Manager button in the Source Control title bar.
 
-1. Mark branches with the checkboxes.
-2. Use the toolbar: **Check out** (exactly one marked branch), **Update from
-   remote**, **Merge mainline**, **Build release**, **Delete…**. **Pull
-   current** works without a selection. If more than one branch is marked,
-   **Check out** stays disabled and a warning explains why.
+1. Mark branches with the checkboxes, or click a branch name to toggle its
+   checkbox.
+2. Use the toolbar: **Update from remote**, **Merge mainline**, **Build
+   release**, **Delete…**. **Pull current** works without a selection. Every
+   local branch row also has **Update** and **Check out** buttons.
 3. The **Report** tab shows the outcome for each branch, including the git error
    for failed steps. The same log is in the **Git Branch Manager** output
    channel.
@@ -195,10 +195,10 @@ per folder.
   a temporary checkout.
 - **Create local branches** cannot check out several branches at once: one
   working tree has one current branch. It creates the branches and leaves the
-  current branch alone. **Check out** handles exactly one branch; with several
-  marked the button stays disabled and the panel asks to mark one. If restoring
-  the stash on the target branch conflicts, the conflicts stay in the working
-  tree, the stash entry and its marker remain, and the report explains it.
+  current branch alone. **Check out** is a per-row action and switches to that
+  single branch. If restoring the stash on the target branch conflicts, the
+  conflicts stay in the working tree, the stash entry and its marker remain,
+  and the report explains it.
 - Batch operations are sequential and use one working tree; worktrees are not
   used to parallelise branch updates.
 - Cancellation is honoured between git steps. The running git command is not

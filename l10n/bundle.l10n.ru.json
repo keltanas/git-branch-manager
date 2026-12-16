@@ -102,7 +102,6 @@
   "Mark at least one remote branch first.": "Сначала отметь хотя бы одну ветку на remote.",
   "Mark branches and create them locally. The current branch stays checked out.": "Отметь ветки и создай их локально. Текущая ветка останется активной.",
   "Mark branches to include in the release.": "Отметь ветки для релиза.",
-  "Mark exactly one branch to check out.": "Отметь ровно одну ветку для переключения.",
   "Merge": "Merge",
   "Merge & push": "Смержить и запушить",
   "Merge & push will create these branches on {0}: {1}": "«Смержить и запушить» создаст эти ветки на {0}: {1}",

@@ -244,6 +244,17 @@ function clearMarks(names: string[]): void {
   render();
 }
 
+function setBranchSelected(name: string, checked: boolean): void {
+  pendingSelection = true;
+  if (checked) {
+    selected.add(name);
+  } else {
+    selected.delete(name);
+  }
+  post({ type: 'selection', names: [...selected] });
+  render();
+}
+
 function applyState(next: WebviewState): void {
   state = next;
   const repo = next.repo;
@@ -563,13 +574,6 @@ function renderBranchesTab(): HTMLElement {
       disabled: locked || !repo.currentBranch,
     }),
     button(
-      s.checkoutButton,
-      () => post({ type: 'checkout', name: markedNames[0] ?? '' }),
-      {
-        disabled: locked || markedNames.length !== 1,
-      },
-    ),
-    button(
       s.updateFromOrigin,
       () => post({ type: 'updateMarked', names: markedNames }),
       {
@@ -606,14 +610,6 @@ function renderBranchesTab(): HTMLElement {
     );
   }
   wrap.append(toolbar);
-  if (markedNames.length > 1) {
-    wrap.append(
-      el('div', {
-        className: 'selection-warning',
-        text: s.checkoutSelectionWarning,
-      }),
-    );
-  }
 
   const filters = el('div', { className: 'filters' });
   const search = el('input', {
@@ -745,6 +741,7 @@ function renderTableArea(areaOverride?: HTMLElement): void {
       sortHeader(s.colBehind, 'behind'),
       sortHeader(s.colLastCommit, 'date'),
       sortHeader(s.colMerged, 'merged'),
+      el('th', { className: 'row-actions', text: s.colActions }),
     );
     thead.append(headerRow);
     table.append(thead);
@@ -753,7 +750,7 @@ function renderTableArea(areaOverride?: HTMLElement): void {
     if (visible.length === 0) {
       const row = el('tr');
       const cell = el('td', { className: 'empty-cell', text: s.emptyFilter });
-      cell.colSpan = 7;
+      cell.colSpan = 8;
       row.append(cell);
       tbody.append(row);
     } else {
@@ -785,19 +782,15 @@ function renderBranchRow(branch: BranchInfo): HTMLTableRowElement {
     attrs: { 'aria-label': branch.name },
   });
   checkbox.addEventListener('change', () => {
-    pendingSelection = true;
-    if (checkbox.checked) {
-      selected.add(branch.name);
-    } else {
-      selected.delete(branch.name);
-    }
-    post({ type: 'selection', names: [...selected] });
-    render();
+    setBranchSelected(branch.name, checkbox.checked);
   });
   checkCell.append(checkbox);
 
-  const nameCell = el('td');
+  const nameCell = el('td', { className: 'branch-cell' });
   nameCell.append(el('span', { className: 'branch-name', text: branch.name }));
+  nameCell.addEventListener('click', () => {
+    setBranchSelected(branch.name, !selected.has(branch.name));
+  });
   const badges = el('span', { className: 'badges' });
   if (branch.isCurrent) {
     badges.append(badge(s.currentBadge, 'current'));
@@ -861,6 +854,29 @@ function renderBranchRow(branch: BranchInfo): HTMLTableRowElement {
     }),
   );
 
+  const actions = el('td', { className: 'row-actions' });
+  const locked = Boolean(repo?.busy) || Boolean(repo?.checkpoint);
+  actions.append(
+    button(
+      s.updateFromOrigin,
+      () => post({ type: 'updateMarked', names: [branch.name] }),
+      {
+        variant: 'ghost',
+        small: true,
+        disabled: locked || !repo?.hasRemote,
+      },
+    ),
+    button(
+      s.checkoutButton,
+      () => post({ type: 'checkout', name: branch.name }),
+      {
+        variant: 'ghost',
+        small: true,
+        disabled: locked || branch.isCurrent || branch.inOtherWorktree,
+      },
+    ),
+  );
+
   row.append(
     checkCell,
     nameCell,
@@ -869,6 +885,7 @@ function renderBranchRow(branch: BranchInfo): HTMLTableRowElement {
     behindCell,
     dateCell,
     mergedCell,
+    actions,
   );
   if (repo) {
     row.title = branch.worktreePath ? `${branch.name} — ${branch.worktreePath}` : branch.name;
@@ -1065,22 +1082,18 @@ function renderRemoteRow(branch: OriginOnlyBranchInfo): HTMLTableRowElement {
     attrs: { 'aria-label': branch.name },
   });
   checkbox.addEventListener('change', () => {
-    pendingSelection = true;
-    if (checkbox.checked) {
-      selected.add(branch.name);
-    } else {
-      selected.delete(branch.name);
-    }
-    post({ type: 'selection', names: [...selected] });
-    render();
+    setBranchSelected(branch.name, checkbox.checked);
   });
   checkCell.append(checkbox);
 
-  const nameCell = el('td');
+  const nameCell = el('td', { className: 'branch-cell' });
   nameCell.append(el('span', { className: 'branch-name', text: branch.name }));
   if (branch.isMainline) {
     nameCell.append(badge(s.mainlineBadge, 'mainline'));
   }
+  nameCell.addEventListener('click', () => {
+    setBranchSelected(branch.name, !selected.has(branch.name));
+  });
 
   const dateCell = el('td', { className: 'commit' });
   dateCell.append(
